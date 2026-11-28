@@ -1,111 +1,25 @@
 
 <script setup>
-import { ref } from 'vue';
-const openDropdown = ref(null);
-let closeTimeout = null;
+import { useRoute } from 'vue-router';
 
-function handleMouseEnter(name) {
-  if (closeTimeout) clearTimeout(closeTimeout);
-  openDropdown.value = name;
-}
-function handleMouseLeave() {
-  closeTimeout = setTimeout(() => {
-    openDropdown.value = null;
-  }, 600); // 600ms delay before closing
-}
+const route = useRoute();
 </script>
 
 <template>
   <div class="app-container">
     <header class="navbar">
-      <nav class="nav-content">
-        <div class="logo">Styrning</div>
-        <ul class="nav-links">
-          <li class="dropdown"
-              @mouseenter="handleMouseEnter('quiz')"
-              @mouseleave="handleMouseLeave"
-              :class="{ open: openDropdown === 'quiz' }">
-            <span class="dropbtn" style="cursor: default; color: #111;">Quiz</span>
-            <div class="dropdown-content" v-show="openDropdown === 'quiz'">
-              <router-link
-                v-for="n in [1,2,3,4,6,7,8]"
-                :key="n"
-                :to="`/quiz/${n}`"
-                :style="{
-                  'text-decoration': 'none',
-                  color: '#111',
-                  'background-color':
-                    n === 1 ? '#FFD6EA' :
-                    n === 2 ? '#FFF7CC' :
-                    n === 3 ? '#D6F5D6' :
-                    n === 4 ? '#E3D6F5' :
-                    n === 6 ? '#D6E9F5' :
-                    n === 7 ? '#ffd5d5' :
-                    n === 8 ? '#ffe6fa' :
-                    '#fff',
-                }"
-              >Quiz Block {{ n }}</router-link>
-            </div>
-          </li>
-          <li class="dropdown"
-              @mouseenter="handleMouseEnter('flashcards')"
-              @mouseleave="handleMouseLeave"
-              :class="{ open: openDropdown === 'flashcards' }">
-            <span class="dropbtn" style="cursor: default; color: #111;">Flashcards</span>
-            <div class="dropdown-content" v-show="openDropdown === 'flashcards'">
-              <router-link
-                v-for="n in [1,2,3,4,6,7,8]"
-                :key="n"
-                :to="`/flashcards/${n}`"
-                :style="{
-                  'text-decoration': 'none',
-                  color: '#111',
-                  'background-color':
-                    n === 1 ? '#FFD6EA' :
-                    n === 2 ? '#FFF7CC' :
-                    n === 3 ? '#D6F5D6' :
-                    n === 4 ? '#E3D6F5' :
-                    n === 6 ? '#D6E9F5' :
-                    n === 7 ? '#ffd5d5' :
-                    n === 8 ? '#ffe6fa' :
-                    '#fff',
-                }"
-              >Flashcards Block {{ n }}</router-link>
-            </div>
-          </li>
-          <li class="dropdown"
-              @mouseenter="handleMouseEnter('verktyg')"
-              @mouseleave="handleMouseLeave"
-              :class="{ open: openDropdown === 'verktyg' }">
-            <span class="dropbtn" style="cursor: default; color: #111;">Verktyg</span>
-            <div class="dropdown-content" v-show="openDropdown === 'verktyg'">
-              <router-link :to="'/tentor/1'" style="text-decoration: none; color: #111;">Resultatplanering</router-link>
-              <router-link :to="'/tentor/2'" style="text-decoration: none; color: #111;">Formelsamling</router-link>
-              <router-link :to="'/tentor/3'" style="text-decoration: none; color: #111;">Korsord</router-link>
-              <router-link :to="'/tentor/4'" style="text-decoration: none; color: #111;">Verktyg 4</router-link>
-            </div>
-          </li>
-          <li class="dropdown"
-              @mouseenter="handleMouseEnter('ovningar')"
-              @mouseleave="handleMouseLeave"
-              :class="{ open: openDropdown === 'ovningar' }">
-            <span class="dropbtn" style="cursor: default; color: #111;">Övningar</span>
-            <div class="dropdown-content" v-show="openDropdown === 'ovningar'">
-              <router-link :to="'/ovningar/1'" style="text-decoration: none; color: #111;">Resultatplanering & Nollpunkt</router-link>
-              <router-link :to="'/ovningar/2'" style="text-decoration: none; color: #111;">Diskontering</router-link>
-              <router-link :to="'/ovningar/3'" style="text-decoration: none; color: #111;">Investeringskalkylering</router-link>
-              <router-link :to="'/ovningar/4'" style="text-decoration: none; color: #111;">Budgetering</router-link>
-              <router-link :to="'/ovningar/5'" style="text-decoration: none; color: #111;">Pålägg & TB</router-link>
-              <router-link :to="'/ovningar/6'" style="text-decoration: none; color: #111;">Avvikelse</router-link>
-                <router-link :to="'/ovningar/7'" style="text-decoration: none; color: #111;">Prestationsmätning</router-link>
-            </div>
-          </li>
-        </ul>
-        <ul class="nav-links">
-          <li>
-            <router-link to="/genererade-tentor" class="dropbtn" style="display: inline-block; text-align: center; text-decoration: none;">Genererade tentor</router-link>
-          </li>
-        </ul>
+      <nav class="nav-content" aria-label="Huvudmeny">
+        <router-link to="/" class="brand" aria-label="Startsida">
+          <span class="brand-mark">S</span>
+          <span>STATISTIK</span>
+        </router-link>
+        <div class="nav-links">
+          <router-link to="/quiz" class="nav-link" :class="{ active: route.path.startsWith('/quiz') }">Quiz</router-link>
+          <router-link to="/flashcards" class="nav-link" :class="{ active: route.path.startsWith('/flashcards') }">Flashcards</router-link>
+          <router-link to="/para-ihop" class="nav-link" :class="{ active: route.path.startsWith('/para-ihop') }">Para ihop</router-link>
+          <router-link to="/fler-ovningar" class="nav-link" :class="{ active: route.path.startsWith('/fler-ovningar') }">Fler övningar</router-link>
+          <router-link to="/korsord" class="nav-link" :class="{ active: route.path === '/korsord' }">Korsord</router-link>
+        </div>
       </nav>
     </header>
     <main class="content-area">
@@ -123,9 +37,10 @@ function handleMouseLeave() {
 }
 
 html, body {
-  background-color: #ffffff !important;
-  font-family: 'Segoe UI', Arial, sans-serif;
+  background: #f7f8fc !important;
+  font-family: Inter, 'Segoe UI', Arial, sans-serif;
   width: 100%;
+  color: #172033;
 }
 
 .app-container {
@@ -138,57 +53,76 @@ html, body {
 /* Navbar centrerad högst upp */
 .navbar {
   width: 100%;
-  border-bottom: 1px solid #e0e0e0;
-  padding: 1.5rem 0;
+  border-bottom: 1px solid #edf0f5;
+  padding: 0.8rem 1.5rem;
   display: flex;
   justify-content: center;
   background-color: #ffffff;
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 
 .nav-content {
   display: flex;
-  flex-direction: column;
+  width: 100%;
+  max-width: 1180px;
+  flex-direction: row;
   align-items: center;
-  gap: 1.5rem; /* Avstånd mellan texten "Styrning" och knapparna */
+  justify-content: space-between;
+  gap: 1.5rem;
 }
 
-.logo {
-  font-size: 2rem;
-  font-weight: bold;
-  color: #2c3e50;
-  text-transform: uppercase;
-  letter-spacing: 2px;
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #172033;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #6558d9;
+  color: white;
+  font-size: 1.1rem;
+  letter-spacing: 0;
 }
 
 .nav-links {
   list-style: none;
   display: flex;
   justify-content: center;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.35rem;
   margin: 0;
   padding: 0;
 }
 
 /* --- Huvudmenyns knappar med din färg --- */
-.dropbtn {
-  background-color: #FFCCFD; /* Din färg */
-  color: #000000; /* Vit text för bra kontrast */
-  padding: 0.8rem 1.5rem;
-  font-size: 1rem;
+.nav-link {
+  color: #647084;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.92rem;
   font-weight: 600;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  min-width: 130px;
-  transition: background-color 0.2s ease;
+  border-radius: 10px;
+  text-decoration: none;
+  transition: 0.18s ease;
 }
-
-.dropbtn:hover {
-  background-color: #FDF0FF; /* Lite mörkare vid hover */
+.nav-link:hover {
+  background: #f1efff;
+  color: #4f46b7;
 }
-
-.dropdown {
-  position: relative;
+.nav-link.active {
+  background: #eceafd;
+  color: #4f46b7;
 }
 
 /* Dropdown-menyn */
@@ -234,49 +168,36 @@ html, body {
 
 .content-area {
   text-align: center;
-  margin-top: 4rem;
+  width: 100%;
+  min-height: calc(100vh - 71px);
+  margin-top: 0;
+  padding: 2.5rem 1.25rem;
 }
 </style>
 
 <style>
 @media (max-width: 600px) {
   .navbar {
-    padding: 0.5rem 0;
+    padding: 0.65rem 0.75rem;
   }
   .nav-content {
-    gap: 0.5rem;
-  }
-  .logo {
-    font-size: 1.2rem;
-    letter-spacing: 1px;
+    align-items: flex-start;
+    gap: 0.75rem;
   }
   .nav-links {
-    flex-direction: column;
-    gap: 0.5rem;
-    width: 100vw;
-    align-items: stretch;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
-  .dropbtn {
-    font-size: 0.95rem;
-    padding: 0.6rem 1rem;
-    min-width: 100px;
-    width: 100%;
-    box-sizing: border-box;
+  .nav-link {
+    font-size: 0.78rem;
+    padding: 0.55rem 0.6rem;
   }
-  .dropdown-content {
-    min-width: 100vw;
-    left: 0;
-    transform: none;
-    border-radius: 0 0 4px 4px;
-    box-shadow: 0px 4px 12px rgba(0,0,0,0.08);
-  }
-  .dropdown-content a {
-    font-size: 1rem;
-    padding: 10px 8px;
+  .brand > span:last-child {
+    display: none;
   }
   .content-area {
-    margin-top: 2.5rem;
-    padding: 0.5rem;
+    margin-top: 0;
+    padding: 1.25rem 0.75rem;
   }
 }
 </style>

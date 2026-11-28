@@ -1,388 +1,145 @@
 <template>
-  <div class="view-container">
-    <h1 class="main-title">Korsord: Budgetering</h1>
+  <section class="page-shell">
+    <header class="page-heading">
+      <p class="eyebrow">Övning</p>
+      <h1>Korsord</h1>
+      <p>Lös ledtrådarna och fyll i begreppen, en bokstav i taget.</p>
+    </header>
 
-    <div class="controls-row">
-      <button @click="generateCrossword" class="action-btn">Generera nytt korsord</button>
-      <button class="action-btn auto-check-btn">AUTORÄTTA</button>
-      <button @click="revealAll" class="action-btn">Visa facit</button>
-    </div>
+    <section class="wordbank-card" aria-label="Korsordets ordlista">
+      <div class="wordbank-copy">
+        <p class="eyebrow">Hela ordlistan</p>
+        <h2>Alla begrepp är med</h2>
+        <p>
+          Korsordet hämtar ord från både föreläsningarna och boken.
+          Varje omgång får ett nytt slumpat urval.
+        </p>
+        <div class="source-tags">
+          <span>Föreläsningar</span>
+          <span>Boken</span>
+        </div>
+      </div>
+      <div class="wordbank-actions">
+        <span class="term-count">{{ crosswordTerms.length }} begrepp</span>
+        <div class="action-group">
+          <button @click="generateCrossword" class="primary-btn">Skapa nytt korsord <span aria-hidden="true">↻</span></button>
+          <button @click="checkAnswers" class="secondary-btn" :disabled="!grid">Autorätta</button>
+          <button @click="revealAll" class="secondary-btn" :disabled="!grid">Visa facit</button>
+        </div>
+      </div>
+    </section>
 
     <div v-if="grid" class="crossword-layout">
-      <div class="grid-wrapper">
-        <div class="grid-container">
-          <div v-for="(row, r) in grid" :key="r" class="grid-row">
-            <div 
-              v-for="(cell, c) in row" 
-              :key="c" 
-              class="cell" 
-              :class="{ 
-                'cell-block': !cell.char, 
-                'cell-active': cell.char, 
-                'cell-correct': cell.isCorrect,
-                'cell-focused': focusedCell?.r === r && focusedCell?.c === c
-              }"
-              @click="cellClicked(r, c)"
-              @contextmenu="(e) => handleRightClick(e, r, c)"
-            >
-              <span v-if="cell.number" class="cell-number">{{ cell.number }}</span>
-              
-              <input 
-                v-if="cell.char" 
-                :id="`cell-${r}-${c}`"
-                type="text" 
-                maxlength="1" 
-                v-model="cell.input"
-                @input="(e) => handleInput(e, r, c)"
-                @keydown="(e) => handleKeydown(e, r, c)"
-                @focus="cellClicked(r, c)"
-                :disabled="revealed"
-                autocomplete="off"
-              />
+      <section class="grid-panel">
+        <header class="panel-heading">
+          <div>
+            <p class="eyebrow">Ditt korsord</p>
+            <h2>Fyll i rutorna</h2>
+          </div>
+          <span class="keyboard-hint">En ruta = en bokstav</span>
+        </header>
+
+        <div class="grid-wrapper">
+          <div class="grid-container">
+            <div v-for="(row, r) in grid" :key="r" class="grid-row">
+              <div
+                v-for="(cell, c) in row"
+                :key="c"
+                class="cell"
+                :class="{
+                  'cell-block': !cell.char,
+                  'cell-active': cell.char,
+                  'cell-correct': cell.isCorrect,
+                  'cell-incorrect': cell.isIncorrect,
+                  'cell-focused': focusedCell?.r === r && focusedCell?.c === c
+                }"
+                @click="cellClicked(r, c)"
+                @contextmenu="(e) => handleRightClick(e, r, c)"
+              >
+                <span v-if="cell.number" class="cell-number">{{ cell.number }}</span>
+                <input
+                  v-if="cell.char"
+                  :id="`cell-${r}-${c}`"
+                  v-model="cell.input"
+                  type="text"
+                  maxlength="1"
+                  autocomplete="off"
+                  :disabled="revealed"
+                  @input="(e) => handleInput(e, r, c)"
+                  @keydown="(e) => handleKeydown(e, r, c)"
+                  @focus="cellClicked(r, c)"
+                />
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Context Menu -->
-      <div 
-        v-if="contextMenu.visible" 
+        <p class="grid-tip">Tips: högerklicka på en ruta om du vill visa en bokstav.</p>
+      </section>
+
+      <aside class="clues-panel">
+        <header class="panel-heading clues-heading">
+          <div>
+            <p class="eyebrow">Ledtrådar</p>
+            <h2>Vågrätt och lodrätt</h2>
+          </div>
+          <span class="clue-count">{{ clues.across.length + clues.down.length }} ord</span>
+        </header>
+
+        <div class="clues-container">
+          <div class="clues-column">
+            <h3 :class="{ 'active-clue-header': activeDirection === 'across' }">
+              Vågrätt <span>{{ clues.across.length }}</span>
+            </h3>
+            <ul>
+              <li v-for="clue in clues.across" :key="clue.number" :class="{ 'highlight-clue': isClueActive(clue.number, 'across') }">
+                <strong>{{ clue.number }}</strong><span>{{ clue.text }}</span>
+              </li>
+              <li v-if="clues.across.length === 0" class="empty-msg">Inga vågräta ord.</li>
+            </ul>
+          </div>
+          <div class="clues-column">
+            <h3 :class="{ 'active-clue-header': activeDirection === 'down' }">
+              Lodrätt <span>{{ clues.down.length }}</span>
+            </h3>
+            <ul>
+              <li v-for="clue in clues.down" :key="clue.number" :class="{ 'highlight-clue': isClueActive(clue.number, 'down') }">
+                <strong>{{ clue.number }}</strong><span>{{ clue.text }}</span>
+              </li>
+              <li v-if="clues.down.length === 0" class="empty-msg">Inga lodräta ord.</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+
+      <div
+        v-if="contextMenu.visible"
         class="context-menu"
         :style="{ top: contextMenu.y + 'px', left: contextMenu.x + 'px' }"
         @click="showLetter"
       >
-        VISA BOKSTAV
-      </div>
-
-      <div class="clues-container">
-        <div class="clues-column">
-          <h3 :class="{ 'active-clue-header': activeDirection === 'across' }">Vågrätt &rarr;</h3>
-          <ul>
-            <li v-for="clue in clues.across" :key="clue.number" :class="{ 'highlight-clue': isClueActive(clue.number, 'across') }">
-              <strong>{{ clue.number }}.</strong> {{ clue.text }}
-            </li>
-            <li v-if="clues.across.length === 0" class="empty-msg">Inga vågräta ord.</li>
-          </ul>
-        </div>
-        <div class="clues-column">
-          <h3 :class="{ 'active-clue-header': activeDirection === 'down' }">Lodrätt &darr;</h3>
-          <ul>
-            <li v-for="clue in clues.down" :key="clue.number" :class="{ 'highlight-clue': isClueActive(clue.number, 'down') }">
-              <strong>{{ clue.number }}.</strong> {{ clue.text }}
-            </li>
-            <li v-if="clues.down.length === 0" class="empty-msg">Inga lodräta ord.</li>
-          </ul>
-        </div>
+        Visa bokstav
       </div>
     </div>
-    
-    <p v-else class="loading-text">Genererar korsord...</p>
-  </div>
+
+    <div v-else class="empty-card">
+      <div class="empty-icon">Aa</div>
+      <h2>Inga ord passar i det här urvalet</h2>
+      <p>Välj ett annat område eller en annan underkategori och försök igen.</p>
+    </div>
+  </section>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, nextTick } from 'vue';
+import { studyTerms } from '../data/studyData.js';
 
-// --- DATA ---
-const flashcardsData = [
-  { front: "Företag", back: "Större sammanslutning personer som bedriver ett medvetet arbete för att uppnå ett mål." },
-  { front: "Ekonomi", back: "Hushållning med begränsade resurser." },
-  { front: "Företagsekonomi", back: "Läran om företags hushållning med begränsade resurser." },
-  { front: "Ekonomistyrning", back: "Avsiktlig påverkan på en verksamhet och dess befattningshavare mot vissa ekonomiska mål." },
-  { front: "Formaliserade styrmedel", back: "Styrmedel av metodkaraktär och utgör ekonomistyrningens tekniker, såsom : produktkalkylering, budgetering m.m." },
-  { front: "Organisationsstruktur", back: "Innefattar aspekter på bla verksamhetens utformning, arbetets utförande, beslut, ansvar och personalstruktur." },
-  { front: "Mindre formaliserade styrmedel", back: "Mjuka styrmedel, såsom företagskultur, lärande och medarbetarskap." },
-  { front: "Vision", back: "Anger hur man vill att kunderna ska uppfatta företaget eller den riktning i vilken företaget ska utvecklas. Önskvärt framtida tillstånd." },
-  { front: "Visionens tre funktioner", back: "Legitimerande, ambition & fokus samt identifikation & motivation." },
-  { front: "Affärside", back: "Vad företaget ska ägna sig åt och hur man avser att utvecklas i förhållande till visionen. Klargörande av differentiering." },
-  { front: "Strategi", back: "Klargör hur företaget ska arbeta. Plan för hur företagets affärsidé ska uppnås." },
-  { front: "Verksamhetsplanering", back: "Nedbrytning av huvudmål till delmål och framtagande av handlingsplaner och riktlinjer." },
-  { front: "Effektivitet", back: "Graden av måluppfyllelse och uttryck för i vilken utsträckning företaget uppnår ett mål. Värdet av utflöde / Värdet av inflöde = E" },
-  { front: "Intäkt", back: "Värdet av en prestation som utförts under en viss period." },
-  { front: "Kostnad", back: "Värdet av förbrukade resurser under en viss period." },
-  { front: "Öppna systemsynsättet", back: "Man ser organisationen som en del av ett större ekosystem snarare än en sluten enhet." },
-  { front: "Nuvärde", back: "Värdet idag" },
-  { front: "Inre effektivitet", back: "Handlar om att göra saker rätt" },
-  { front: "Yttre effektivitet", back: "Handlar om att göra rätt saker, rör företagets relationer till sin omvärld." },
-  { front: "Produktivitet", back: "Vad som har åstadkommits och den resursinsats som satts in och de prestationer som utförts för att åstadkomma resultat uttrycks i fysiska termer, dvs i kvantiteter. Kvantitet utflöde / Kvantitet inflöde = P" },
-  { front: "Inbetalning", back: "Inflöde av likvida medel." },
-  { front: "Utbetalning", back: "Utflöde av likvida medel. Uppkommer när det köpande bolaget betalar för anskaffade resurser." },
-  { front: "Inkomst", back: "Uppstår när ett företag säljer varor eller tjänster. När fakturan skickas." },
-  { front: "Utgift", back: "Uppstår när ett företag anskaffar resurser genom köp av varor eller tjänster. När fakturan kommer." },
-  { front: "Lönsamhet", back: "Ett kvotmått, ett relationstal. Resultat / Kapital = L" },
-  { front: "Det vertikala perspektivet", back: "Företaget ses som en hierarki med under- och överordnade enheter. “Toppen styr” och ekonomistyrning är medlet vilket de överordnade enheterna kan kontrollera." },
-  { front: "Det horisontella perspektivet", back: "Företag betraktas som en serie processer som in sin tur består av aktiviteter vilka syftar till att skapa kundvärde. Ekonomistyrningens uppgift är att länka samman processer och aktiviteter." },
-  { front: "Lönsamhetsansvar", back: "Ansvaret ska svara mot ägarnas avkastningskrav. Enheten har såväl befogenhet som möjligheter att påverka de intäkter och kostnader och det kapital som ingår i ansvaret." },
-  { front: "Resultatansvar", back: "Ansvar för att uppnå ett ekonomiskt resultat genom att påverka intäkter och kostnader, men utan fullt ansvar för kapitalbindning." },
-  { front: "Intäkts- eller bidragsansvar", back: "Innebär att målsättningar och krav preciseras i termer av intäkter, dvs försäljning." },
-  { front: "Kostnadsansvar", back: "Ansvar för att kontrollera och påverka kostnader." },
-  { front: "Belöningssystem", back: "Används för att motivera anställda att uppnå organisationens må. Finns finansiella och icke-finansiella." },
-  { front: "Företagskultur", back: "Organisationens inre liv, dvs sättet att leva, tänka, handla och vara." },
-  { front: "Single-loop learning", back: "Innebär att när något oönskat inträffar så löser man det utan att gå till botten med orsaken till det inträffade." },
-  { front: "Double-loop learning", back: "Innebär att såväl det oönskade löses som att ett ifrågasättande av själva orsaken till det inträffade äger rum." },
-  { front: "Medarbetarskap", back: "Handlar om demokratisering av arbetslivet. Strategi för att öka engagemanget och viljan att göra ett bra jobb." },
-  { front: "Kostnads- och nyttokriteriet", back: "Det centrala kriteriet som bör tillämpas vid val mellan metoder är deras nytta när det gäller att bidra till uppfyllandet av mål jämfört med kostnaden för metoderna." },
-  { front: "Rörliga kostnader", back: "En kostnad vars totalsumma förändras kontinuerligt när verksamhetsvolymen förändras." },
-  { front: "Fasta kostnader", back: "En kostnad vars totalsumma är oförändrad när verksamhetsvolymen förändras." },
-  { front: "Verksamhetsvolym", back: "Oftast ett uttryck för företagets output, ex antalet producerade enheter." },
-  { front: "Aktiviteter", back: "Olika slag av arbetsmoment." },
-  { front: "Kostnadsdrivare", back: "Vad som driver på kostnaden." },
-  { front: "Resultatplanering", back: "Studerar samband mellan intäkter, rörliga kostnader, fasta kostnader och volym." },
-  { front: "Totalkostnad", back: "Summan av den rörliga och den fasta kostnaden." },
-  { front: "Kritisk punkt", back: "Anger vid vilken volym och vid vilken total intäkt resultatet är 0 kr. Består av den kritiska volymen och den kritiska intäkten." },
-  { front: "Säkerhetsmarginal", back: "Skillnaden mellan faktiska volymen och den kritiska volymen alt skillnaden mellan den faktiska intäkten och den kritiska totala intäkten." },
-  { front: "Bidragsanalys", back: "Enklare variant av resultatplanering. Tittar på särintäkter och särkostnader för att beräkna täckningsbidrag." },
-  { front: "Bidragslinje", back: "Linje som anger skillnaden mellan intäkter och rörliga kostnader vid olika volymer." },
-  { front: "Täckningsgrad", back: "Anger hur stort täckningsbidraget är per styck eller totalt i förhållande till priset per styck respektive den totala intäkten. Det bidrag varje försäljningskrona ger i procent." },
-  { front: "Produktkalkyl", back: "Sammanställning av intäkter och/eller kostnader i en viss kalkylsituation för ett visst kalkylobjekt." },
-  { front: "Kalkylobjekt", back: "Det är “vad” kalkylen handlar om." },
-  { front: "Kalkylsituationer", back: "De olika situationer i en organisation där en kalkyl behövs." },
-  { front: "Relevanta ekonomiska konsekvenser", back: "Sådana som aktualiseras i den unika kalkylsituationen." },
-  { front: "Kalkylmässiga kostnader", back: "De kostnader som inkluderas i produktkalkyleringen." },
-  { front: "Bokföringsmässiga kostnader", back: "De faktiska kostnader som registreras i den externa redovisningen." },
-  { front: "Bokföringsmässiga merkostnader", back: "Kostnader som endast finns i den externa redovisningen." },
-  { front: "Kalkylmässiga merkostnader", back: "Kostnader som endast finns i kalkyleringen." },
-  { front: "Nuanskaffningsvärden", back: "Kostnaden att skaffa en tillgång idag" },
-  { front: "Periodisering", back: "Rör behandlingen av poster i tidsdimensionen" },
-  { front: "Kapitalkostnader", back: "Består dels av kostnader för förbrukning (avskrivningar) och dels av den ersättning företagets finansiärer kräver på det kapital som de ställt till företagets förfogande, avkastning och räntekostnader." },
-  { front: "Självkostnad", back: "Utgör summan av samtliga kostnader för en vara/tjänst/order till dess att den är utförd/fullgjord/levererad och betald." },
-  { front: "Fullständig kostnadsfördelning", back: "Alla företagets kostnader allokeras till kalkylobjekt." },
-  { front: "Kostnadsställe", back: "Kan utgöras av bla tillverkningsavsnitt, ansvarsområden och avdelningar." },
-  { front: "Sysselsättningseffekten", back: "Sysselsättningseffekten är en nackdel med divisionsmetoden eftersom sysselsättningsnivån inte beaktas. Med metoden fördelas samtliga kostnader på verksamhetsvolym oavsett storlek. Det är vanligt att företag har variationer i sin sysselsättning mellan tidsperioder beroende på till exempel konjunktur- och säsongsvariationer." },
-  { front: "Övertäckning av fasta kostnader", back: "Uppstår när ett företag producerar och säljer fler enheter än den \"normala\" volymen som ligger till grund för kalkylen, vilket leder till att en större del av de fasta kostnaderna fördelas per enhet och skapar ett överskott." },
-  { front: "Undertäckning av fasta kostnader", back: "Företagets faktiska produktions- eller försäljningsvolym är lägre än den normala eller budgeterade volymen, vilket leder till att de fasta kostnaderna inte fullt ut täcks och därmed belastar resultatet tyngre per producerad enhet, och skapar en negativ avvikelse (minus) från vad som planerat i självkostnadskalkylen." },
-  { front: "Ekvivalenttal", back: "Ekvivalenttal används för att ta hänsyn till skillnader i resurskrav mellan kalkylobjekt. Ekvivalenttal är vägnings-/relationstal som anger ett kalkylobjekts resursåtgång relativt andra inkluderade kalkylobjekt. Det visar på skillnaden i resursåtgång mellan de olika kalkylobjekten. För att räkna om volym i en enhet." },
-  { front: "Ekvivalentvolym", back: "Ekvivalenttal x Volym per objekt" },
-  { front: "Särkostnad", back: "Kostnader som orsakas av ett kalkylobjekt i en viss kalkylsituation." },
-  { front: "Samkostnad", back: "Kostnader som orsakas gemensamt av två eller fler kalkylobjekt." },
-  { front: "Direkt kostnad", back: "Kostnader som påförs kalkylobjekt direkt" },
-  { front: "Omkostnad", back: "Kostnader som påförs kalkylobjekt via fördelning" },
-  { front: "Pålägg", back: "Den kostnadsdel eller den vinstmarginal som läggs ovanpå en varas eller tjänsts direkta kostnad för att nå försäljningspriset, och det visar hur mycket som ska adderas till inköpspriset för att täcka alla omkostnader och ge önskad vinst, till skillnad från marginal som är vinsten i förhållande till försäljningspriset." },
-  { front: "Fördelningsnycklar", back: "Tid, Kvantitet/mängd, Värde" },
-  { front: "Tjänsteomkostnader", back: "Kostnader för exempelvis personal & lokaler. De är relaterade till bla stödaktiviteter och tjänsteutveckling." },
-  { front: "Differentierade materialomkostnadspålägg", back: "Dela upp materialomkostnaderna i flera omkostnadsposter och använda separata fördelningsnycklar." },
-  { front: "Servicekostnadsställen", back: "Utför olika slag av uppgifter åt de direkta kostnadsställena." },
-  { front: "Bidrag", back: "Resultatmått, dvs uttrycker skillnaden mellan intäkter, särintäkter och särkostnader." },
-  { front: "Täckningsbidrag", back: "Skillnaden mellan särintäkter och särkostnader" },
-  { front: "Bidragskrav", back: "Ett förutbestämt mål för hur stort täckningsbidrag en vara/tjänst måste ge för att bidra till att täcka företagets gemensamma samkostnader och vinst." },
-  { front: "Stegkalkylen", back: "En utbyggd bidragskalkyl som beräknar täckningsbidrag i flera steg (nivåer). Den sorterar särkostnader på den nivå där de hör hemma – till exempel produkt, produktgrupp eller avdelning. Syftet är att visa hur varje del av verksamheten bidrar till att täcka de gemensamma samkostnaderna och skapa vinst." },
-  { front: "Icke-återvinningsbar kostnad", back: "Kostnader för redan anskaffade resurser som inte kan påverkas oavsett vilken beslutssituation företaget befinner sig i." },
-  { front: "Alternativkostnad", back: "Speciell typ av särkostnad. Värdet av det man väljer bort när man väljer ett visst handlingsalternativ. Det definieras som det överskott (t.ex. täckningsbidrag) man går miste om från det bästa av de alternativ man tackat nej till. Om en resurs inte har någon alternativ användning är alternativkostnaden noll." },
-  { front: "Operationell vinst eller operationell förlust", back: "Det överskott som blir kvar när man dragit av både särkostnader och alternativkostnad från intäkterna. Uppstår när särintäkterna för ett valt handlingsalternativ är lägre än de totala uppoffringarna (summan av särkostnader och alternativkostnad). Det innebär att det alternativ man valde ger ett sämre resultat än om man hade valt det bästa av de bortvalda alternativen." },
-  { front: "Budgetering", back: "Metod för ekonomisk styrning vilken innebär uppställande och användande av budgetar. Det är en process." },
-  { front: "Resultatbudget", back: "Plan för hur intäkter och kostnader för verksamheten leder till ett resultat. Lyckas man skapa vinst?" },
-  { front: "Likviditetsbudget", back: "Plan för hur pengar ska anskaffas och användas. Vilka medel som är tillgängliga, vilka medel som betalas in och ut. Uppfattning om likviditeten räcker till." },
-  { front: "Budgeterad balansräkning", back: "Visar vilka tillgångar och skulder samt vilket eget kapital ett företag planeras ha vid en viss tidpunkt." },
-  { front: "Budget", back: "Uttrycker strävanden, förväntningar och åtaganden för en organisation, gällande ekonomiska konsekvenser för en kommande period." },
-  { front: "Strategisk planering", back: "Rör frågor relaterade till verksamhetens inriktning. Långsiktig och präglas av osäkerhet om framtiden." },
-  { front: "Taktisk planering", back: "Planera verksamheten så att det som kommit till uttryck i den strategiska planeringen kan förverkligas. Mer detaljerad." },
-  { front: "Operativ planering", back: "Handlar om planering av aktiviteter, en planering av hur det löpande arbetet i företaget ska genomföras under den närmast kommande perioden." },
-  { front: "Funktionsbudget", back: "Tas primärt fram för att planera verksamheten baserat på de verksamhetsplaner som gäller. Planera verksamheten." },
-  { front: "Projektbudget", back: "Planer för de olika projekt som bedrivs i verksamheten." },
-  { front: "Produktbudget", back: "Beskriver vad man tänker sig för utfall för olika produkter eller produktgrupper för en kommande period." },
-  { front: "Kundbudget/försäljningsbudget", back: "Planer för olika kategorier av kunder." },
-  { front: "Resursbudget", back: "Avser exempelvis materialbudget och personalbudget." },
-  { front: "Avdelningsbudget", back: "Används främst för att styra olika enheter. Ett instrument för uppföljning av avdelningar. Tas fram för att få insyn i enheten." },
-  { front: "Personalbudget", back: "Budgetera personalen i olika kategorier för olika tjänster, kapaciteter i form av manår eller antal timmar, lönekostnader och övriga personalkostnader." },
-  { front: "Administrationsbudget", back: "Innehåller sammanställning av de administrativa kostnaderna för verksamheten. Aktiviteter som ligger utanför själva varuflödet." },
-  { front: "Inköpsbudget", back: "Underlag för beslut om hur inköpet ska gå till, vilka varor som ska köpas in och till vilket pris." },
-  { front: "Lagerbudget", back: "Underlag för lagerhållningen av varor." },
-  { front: "Produktionsbudget", back: "Budgetar för själva produktionen och kostnader samt volymer i denna." },
-  { front: "Investeringsbudget", back: "Typ av projektbudget, där projektet syftar till att anskaffa något som kommer att bli en del av verksamhetens balansräkning." },
-  { front: "Kapitalbudget", back: "Fokuserar på företagets investeringsbehov främst." },
-  { front: "Omkostnadsbudget", back: "Man fokuserar på de viktigaste och största omkostnadsposterna." },
-  { front: "Uppbyggnadsmetoden", back: "En demokratisk budgeteringsmetod där budgeten skapas nerifrån och upp i organisationen. Istället för att ledningen bestämmer alla siffror, låter man de som är närmast verksamheten ta fram förslagen." },
-  { front: "Nedbrytningsmetoden", back: "Den direkta motsatsen till uppbyggnadsmetoden. Här dikteras villkoren uppifrån: ledningen sätter de stora ramarna först, och dessa bryts sedan ner i mindre delar för avdelningarna." },
-  { front: "Den iterativa metoden", back: "Den mest realistiska budgeteringsmetoden och fungerar som en gyllene medelväg. Istället för att bara gå nerifrån-upp eller uppifrån-ner, ser man budgeteringen som en dialog som går fram och tillbaka (i cirklar) mellan ledning och avdelningar." },
-  { front: "Avvikelseanalys", back: "Processen att jämföra budgeterat resultat med faktiskt utfall för att förstå varför skillnader (avvikelser) uppstått. Målet är att identifiera orsaker (t.ex. pris, volym, effektivitet) till positiva (gynnsamma) eller negativa (ogynnsamma) avvikelser, vilket hjälper till att vidta korrigerande åtgärder, förbättra framtida budgetar och öka ekonomisk kontroll och prestation." },
-  { front: "Prognos", back: "En uppdaterad förutsägelse om hur framtiden ser ut, baserad på både faktiska siffror hittills och justerade förväntningar för resten av perioden." },
-  { front: "Tröskelpaket", back: "Utgör det som man anser vara absolut nödvändigt för att över huvud taget uppnå det paketet syftar till. En slags miniminivå." },
-  { front: "Tilläggspaket", back: "Det som inte är absolut nödvändigt men som av olika anledningar upplevs vara angeläget för verksamheten." },
-  { front: "Variabilitetsprincipen", back: "Man relaterar intäkter och kostnader till de faktorer som man antar påverkar deras storlek." },
-  { front: "Standard", back: "Ett förutberäknat värde för en viss uppoffring eller prestation för en kommande tidsperiod. Ger uttryck för vad man bestämt eller planerat att något kommer att kosta under en kommande period." },
-  { front: "Basstandard", back: "Man justerar inte med hänsyn till förändringar uran man behåller samma standard." },
-  { front: "Löpande standard", back: "Uppdateras hela tiden med nya kända förhållanden." },
-  { front: "Lönestandarder", back: "Vanligaste. För arbetskraften beräknas dels en standardtid för utfört arbete, dels en standardkostnad per arbetad timme." },
-  { front: "Materialstandarder", back: "Förutbestämd, normaliserad kostnad per producerad enhet, som specificerar både mängden (kvantitet) material som ska användas och dess pris (standardpris), ofta för en budgetperiod, för att mäta effektivitet (avvikelser) mot faktiska förbrukningar och priser i produktionen." },
-  { front: "Omkostnadsstandarder", back: "Tas fram via pålägg. Handlar om att företagets kostnader fördelas ut på olika produkter med hjälp av olika pålägg." },
-  { 
-    front: "Investering", 
-    back: "En satsning av ekonomiskt värde med grundad förhoppning om framtida avkastning. En kapitalsatsning som ger betalningskonsekvenser under en längre period. En uppoffring i nutiden i syfte att kunna öka inkomsterna i framtiden." 
-  },
-  { 
-    front: "Investeringskalkyl", 
-    back: "Sammanställning av in-och/eller utbetalningar för ett visst objekt för ett visst ändamål för en viss tidsperiod." 
-  },
-  { 
-    front: "Reala investeringar", 
-    back: "Utgör kapitalsatsningar i fysiska objekt, ex maskiner och anläggningar." 
-  },
-  { 
-    front: "Immateriella investeringar", 
-    back: "Utgör satsningar på ex kompetensutveckling och forskning och utveckling (FoU)." 
-  },
-  { 
-    front: "Finansiella investeringar", 
-    back: "Satsningar i aktier, fonder, obligationer och andra värdepapper." 
-  },
-  { 
-    front: "Ersättningsinvesteringar", 
-    back: "De utgifter företag gör för att ersätta föråldrad och sliten utrustning, maskiner m.m." 
-  },
-  { 
-    front: "Expansionsinvesteringar", 
-    back: "Nyinvestering i befintlig eller ny verksamhet för att öka kapacitet, marknadsandelar eller intäkter över tid." 
-  },
-  { 
-    front: "Förbättringsinvesteringar", 
-    back: "Ersättning av befintlig investering med ett bättre alternativ." 
-  },
-  { 
-    front: "Miljöinvesteringar", 
-    back: "Investeringar i åtgärder som minskar miljöpåverkan men som också bidrar ekonomiskt. Inre och yttre." 
-  },
-  { 
-    front: "Grundinvestering", 
-    back: "Summan av de utbetalningar som görs i samband med anskaffningen av investeringsobjektet. En initial kapitalsatsning." 
-  },
-  { 
-    front: "Inbetalningsöverskott", 
-    back: "Skillnaden mellan in-och utbetalningar." 
-  },
-  { 
-    front: "Restvärde", 
-    back: "Värdet investeringen har efter den ekonomiska livslängden har upphört." 
-  },
-  { 
-    front: "Ekonomisk livslängd", 
-    back: "Den tidsperioden under vilken det är ekonomiskt försvarbart att använda tillgångar alternativt den tid fram till vilken det är ekonomiskt fördelaktigt att byta ut en tillgång." 
-  },
-  { 
-    front: "Kalkylränta", 
-    back: "Den räntesats som representerar ett företags avkastningskrav på en investering." 
-  },
-  { 
-    front: "Investeringsförlopp", 
-    back: "Grundinvestering, Inbetalningar per år, Utbetalningar per år, Restvärde, r Kalkylränta." 
-  },
-  { 
-    front: "Diskontering", 
-    back: "Att ett värde beräknas bakåt i tiden med hänsyn till räntesats. (Metoden för att komma fram till nuvärde)." 
-  },
-  { 
-    front: "Kapitalisering", 
-    back: "Värdet av in- och utbetalningar bestäms vid någon framtida tidpunkt. (Metoden för att komma fram till slutvärde)." 
-  },
-  { 
-    front: "Nuvärde", 
-    back: "Sammanlagda värdet av in- och utbetalningar i tidpunkten 0." 
-  },
-  { 
-    front: "Slutvärde", 
-    back: "Sammanlagda värdet av in-och utbetalningar vid den ekonomiska livslängdens slut." 
-  },
-  { 
-    front: "Annuitet", 
-    back: "Uttrycker den årliga genomsnittliga kapitalkostnaden för grundinvesteringen." 
-  },
-  { 
-    front: "Internränta", 
-    back: "Den faktiska procentuella avkastningen ger per år. Det är den högsta räntan investeringen tål innan den slutar vara lönsam." 
-  },
-  { 
-    front: "Tillväxtränta", 
-    back: "Anger den genomsnittliga årliga avkastning en investering genererar när successivt frigjorda inbetalningsöverskott placeras till en avkastning motsvarande kalkylräntan." 
-  },
-  { 
-    front: "Hård begränsning", 
-    back: "Omständigheter utanför företagets egentliga kontroll som sätter gränser för investeringsverksamheten." 
-  },
-  { 
-    front: "Mjuk begränsning", 
-    back: "Företagets eget beslut att begränsa investeringsverksamheten." 
-  },
-  { 
-    front: "Inflation", 
-    back: "Den allmänna prisnivån ökar vilket medför en försvagning av penningvärdet." 
-  },
-  { 
-    front: "Skalproblemet", 
-    back: "Rangordnar på avkastning istället för på absolutbelopp." 
-  },
-  { 
-    front: "Prestation", 
-    back: "Vad som har åstadkommits, har utförts eller genomförts eller som i framtiden ska åstadkommas, utföras eller genomföras." 
-  },
-  { 
-    front: "Prestationsmätning", 
-    back: "Man mäter olika aspekter på prestationer." 
-  },
-  { 
-    front: "Prestationsmått", 
-    back: "Ett tal eller en annan storhet som i komprimerad form ger information om en prestation." 
-  },
-  { 
-    front: "Förräntningsmarginalen", 
-    back: "Skillnaden mellan räntabilitet på totalt kapital och genomsnittlig skuldränta" 
-  },
-  { 
-    front: "Skuldsättningsgraden", 
-    back: "Förhållandet mellan skulder och eget kapital" 
-  },
-  { 
-    front: "Vinstmarginal", 
-    back: "Hur stor andel av varje omsättningskrona som utgör vinst." 
-  },
-  { 
-    front: "Kapitalomsättningshastighet", 
-    back: "Anger hur stor omsättning (försäljning) varje investerad krona resulterat i." 
-  },
-  { 
-    front: "Finansiella perspektivet", 
-    back: "Klargör utfallet av strategin i finansiella termer. Försäljningsökning och produktivitet," 
-  },
-  { 
-    front: "Kundperspektivet", 
-    back: "Vad företaget erbjuder sina kunder. Differentiering." 
-  },
-  { 
-    front: "Interna processperspektivet", 
-    back: "Formulerar hur företaget avser att nå vad som beslutats i de två föregående perspektiven." 
-  },
-  { 
-    front: "Operativa processer", 
-    back: "Sådana som används vid produktion och leverans av tjänster och varor." 
-  },
-  { 
-    front: "Kundprocesser", 
-    back: "Inriktade på att utvidga och fördjupa kundrelationer." 
-  },
-  { 
-    front: "Innovationsprocesser", 
-    back: "Utveckla nya tjänster, varor och processer." 
-  },
-  { 
-    front: "Reglerings- och samhällsprocesser", 
-    back: "Fokuserar företagets relationer till den omgivning i vilken verksamheten bedrivs och syftar till att stärka trovärdigheten och legitimiteten." 
-  },
-  { 
-    front: "Lärande-och tillväxtperspektivet", 
-    back: "Redogör för företagets immateriella tillgångar och deras förbindelse till strategin." 
-  },
-  { 
-    front: "Humankapital", 
-    back: "Knutet till företagets medarbetare och består av deras individuella förmåga, kunskap, skicklighet, erfarenhet, motivation, kreativitet och innovationsförmåga." 
-  },
-  { 
-    front: "Strukturkapital", 
-    back: "Den struktur eller kapacitet företaget innehar och som syftar till att stödja arbetet i företaget." 
-  }
-];
-
-const GRID_SIZE = 22;
+const GRID_SIZE = 48;
+const crosswordTerms = studyTerms.filter(item => item.tools.includes('crossword'));
 const grid = ref([]);
 const clues = reactive({ across: [], down: [] });
 const revealed = ref(false);
+const hasChecked = ref(false);
 const activeDirection = ref('across'); // 'across' eller 'down'
 const focusedCell = ref(null); // {r, c}
 const isAutoMoving = ref(false); // För att förhindra riktningsändring vid automatisk förflyttning
@@ -408,6 +165,7 @@ const createEmptyGrid = () => {
         input: '', 
         number: null, 
         isCorrect: false,
+        isIncorrect: false,
         isAcross: false,
         isDown: false 
       });
@@ -473,8 +231,16 @@ const placeWords = (words) => {
     score += balance * 2;
 
     if (score > bestScore) {
+      const minR = Math.min(...placedWords.map(word => word.r));
+      const minC = Math.min(...placedWords.map(word => word.c));
+      const maxR = Math.max(...placedWords.map(word => word.r + (word.dir === 'down' ? word.word.length - 1 : 0)));
+      const maxC = Math.max(...placedWords.map(word => word.c + (word.dir === 'across' ? word.word.length - 1 : 0)));
+
       bestScore = score;
-      bestGrid = { grid: tempGrid, placed: placedWords };
+      bestGrid = {
+        grid: tempGrid.slice(minR, maxR + 1).map(row => row.slice(minC, maxC + 1)),
+        placed: placedWords.map(word => ({ ...word, r: word.r - minR, c: word.c - minC })),
+      };
     }
   }
   return bestGrid;
@@ -521,12 +287,20 @@ const placeOnGrid = (g, wordObj, r, c, dir) => {
 
 const generateCrossword = () => {
   revealed.value = false;
+  hasChecked.value = false;
   focusedCell.value = null;
   activeDirection.value = 'across';
   
-  const wordList = flashcardsData
-    .map(f => ({ word: normalize(f.front), clue: f.back }))
-    .filter(w => w.word.length > 2 && w.word.length < 16);
+  const wordList = crosswordTerms
+    .map(item => ({ word: normalize(item.term), clue: item.definition }))
+    .filter(w => w.word.length > 2 && w.word.length <= GRID_SIZE);
+
+  if (wordList.length === 0) {
+    grid.value = null;
+    clues.across = [];
+    clues.down = [];
+    return;
+  }
 
   const result = placeWords(wordList);
   
@@ -554,16 +328,23 @@ const revealAll = () => {
   revealed.value = true;
   grid.value.forEach(row => {
     row.forEach(cell => {
-      if (cell.char) cell.input = cell.char;
+      if (cell.char) {
+        cell.input = cell.char;
+        cell.isCorrect = true;
+        cell.isIncorrect = false;
+      }
     });
   });
 };
 
 const checkAnswers = () => {
+  hasChecked.value = true;
   grid.value.forEach(row => {
     row.forEach(cell => {
       if (cell.char) {
-        cell.isCorrect = cell.input.toUpperCase() === cell.char;
+        const hasAnswer = Boolean(cell.input);
+        cell.isCorrect = hasAnswer && cell.input.toUpperCase() === cell.char;
+        cell.isIncorrect = hasAnswer && !cell.isCorrect;
       }
     });
   });
@@ -598,10 +379,11 @@ const handleInput = (e, r, c) => {
   // Uppdatera modellen manuellt för säkerhets skull
   grid.value[r][c].input = val.slice(-1); // Ta bara sista tecknet om man skriver snabbt
 
-  // AUTORÄTTA: Kolla om bokstaven är rätt direkt
   const cell = grid.value[r][c];
-  if (cell.char) {
-    cell.isCorrect = cell.input.toUpperCase() === cell.char;
+  if ((hasChecked.value || cell.isCorrect || cell.isIncorrect) && cell.char) {
+    const hasAnswer = Boolean(cell.input);
+    cell.isCorrect = hasAnswer && cell.input.toUpperCase() === cell.char;
+    cell.isIncorrect = hasAnswer && !cell.isCorrect;
   }
 
   if (val) {
@@ -680,6 +462,7 @@ const showLetter = () => {
     if (cell.char) {
       cell.input = cell.char;
       cell.isCorrect = true;
+      cell.isIncorrect = false;
     }
   }
   contextMenu.visible = false;
@@ -697,200 +480,489 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.view-container {
+.page-shell {
+  width: min(1180px, 100%);
+  margin: 0 auto;
+  color: #172033;
+  text-align: left;
+}
+
+.page-heading {
+  margin: 0 0 1.8rem;
+}
+
+.eyebrow {
+  margin: 0 0 .45rem;
+  color: #6558d9;
+  font-size: .74rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  color: #172033;
+  font-size: clamp(2.15rem, 5vw, 3.25rem);
+  font-weight: 750;
+  letter-spacing: -.055em;
+  line-height: 1.08;
+}
+
+.page-heading > p:last-child {
+  margin: .7rem 0 0;
+  color: #758096;
+  font-size: 1rem;
+}
+
+.wordbank-card,
+.grid-panel,
+.clues-panel,
+.empty-card {
+  border: 1px solid #e7eaf2;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 16px 42px rgba(32, 39, 67, .065);
+}
+
+.wordbank-card {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  padding: 2rem;
-  font-family: Arial, sans-serif;
-  color: #333;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 1.35rem;
+  margin-bottom: 1.1rem;
 }
 
-.main-title {
-  font-size: 2rem;
-  margin-bottom: 1.5rem;
-}
-
-.controls-row {
+.panel-heading {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 2rem;
 }
 
-.action-btn {
-  background-color: #FFCCFD;
-  border: none;
-  padding: 0.7rem 1.5rem;
-  border-radius: 4px;
-  font-weight: bold;
+.panel-heading .eyebrow {
+  margin-bottom: .25rem;
+  font-size: .67rem;
+}
+
+.panel-heading h2 {
+  margin: 0;
+  color: #222b40;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.wordbank-copy {
+  max-width: 610px;
+}
+
+.wordbank-copy h2 {
+  margin: 0;
+  color: #222b40;
+  font-size: 1.2rem;
+  font-weight: 750;
+  letter-spacing: -.025em;
+}
+
+.wordbank-copy > p:not(.eyebrow) {
+  margin: .4rem 0 0;
+  color: #758096;
+  font-size: .86rem;
+  line-height: 1.55;
+}
+
+.source-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-top: .75rem;
+}
+
+.source-tags span {
+  padding: .3rem .6rem;
+  border: 1px solid #e8e7fb;
+  border-radius: 999px;
+  background: #f8f7ff;
+  color: #6558b8;
+  font-size: .68rem;
+  font-weight: 700;
+}
+
+.wordbank-actions {
+  display: grid;
+  justify-items: end;
+  gap: .7rem;
+}
+
+.term-count,
+.clue-count {
+  padding: .45rem .7rem;
+  border: 1px solid #e8e7fb;
+  border-radius: 999px;
+  background: #f6f5ff;
+  color: #6258bd;
+  font-size: .78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.action-group {
+  display: flex;
+  gap: .55rem;
+}
+
+.primary-btn,
+.secondary-btn {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  font-size: .83rem;
+  font-weight: 750;
   cursor: pointer;
-  transition: filter 0.2s;
+  white-space: nowrap;
+  transition: transform .16s ease, background .16s ease, box-shadow .16s ease;
 }
 
-.action-btn:hover {
-  filter: brightness(0.95);
+.primary-btn {
+  background: #6558d9;
+  box-shadow: 0 6px 14px rgba(101, 88, 217, .2);
+  color: #fff;
 }
 
-.auto-check-btn {
-  background-color: #90EE90;
-  cursor: default;
-  opacity: 0.8;
+.primary-btn:hover {
+  transform: translateY(-1px);
+  background: #5348c3;
+  box-shadow: 0 8px 18px rgba(101, 88, 217, .25);
 }
 
-.auto-check-btn:hover {
-  filter: brightness(1);
+.secondary-btn {
+  border: 1px solid #e1e4ed;
+  background: #fff;
+  color: #465168;
+}
+
+.secondary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #b7b1ee;
+  color: #5145c0;
+}
+
+.secondary-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
 }
 
 .crossword-layout {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 3rem;
-  width: 100%;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr);
+  align-items: start;
+  gap: 1rem;
 }
 
-/* RUTNÄT */
+.grid-panel,
+.clues-panel {
+  min-width: 0;
+  padding: 1.35rem;
+}
+
+.panel-heading {
+  margin-bottom: 1.15rem;
+}
+
+.keyboard-hint {
+  color: #8a93a5;
+  font-size: .75rem;
+  text-align: right;
+}
+
 .grid-wrapper {
+  max-width: 100%;
   overflow: auto;
+  padding: .75rem;
+  border: 1px solid #eceef4;
+  border-radius: 16px;
+  background: #f7f8fc;
 }
 
 .grid-container {
   display: flex;
+  width: max-content;
   flex-direction: column;
-  background-color: transparent; 
-  gap: 0; 
+  gap: 2px;
+  margin: 0 auto;
 }
 
 .grid-row {
   display: flex;
+  gap: 2px;
 }
 
 .cell {
-  width: 34px;
-  height: 34px;
   position: relative;
   display: flex;
+  width: clamp(16px, 1.7vw, 22px);
+  height: clamp(16px, 1.7vw, 22px);
   align-items: center;
   justify-content: center;
 }
 
-/* Aktiva celler (ord) */
 .cell-active {
-  background-color: white;
-  border: 1px solid #333; 
+  border: 1px solid #d7dbe6;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(32, 39, 67, .04);
 }
 
 .cell-correct {
-  background-color: #d1fae5;
+  border-color: #95cba8;
+  background: #edf8f0;
+}
+
+.cell-incorrect {
+  border-color: #dfa2a2;
+  background: #fff1f1;
 }
 
 .cell-focused {
-  background-color: #fff9c4; 
+  z-index: 1;
+  border-color: #7669e5;
+  outline: 2px solid rgba(101, 88, 217, .58);
+  box-shadow: 0 0 0 2px rgba(101, 88, 217, .2);
 }
 
-/* Tomma celler (osynliga) */
 .cell-block {
-  background-color: transparent;
   border: none;
+  background: transparent;
 }
 
 .cell input {
   width: 100%;
   height: 100%;
-  border: none;
-  text-align: center;
-  font-size: 18px;
-  font-weight: bold;
-  text-transform: uppercase;
-  background: transparent;
-  outline: none;
-  color: #333;
   padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #242d42;
+  font-size: clamp(11px, 1.2vw, 15px);
+  font-weight: 750;
+  text-align: center;
+  text-transform: uppercase;
   cursor: text;
 }
 
 .cell-number {
   position: absolute;
+  z-index: 2;
   top: 1px;
-  left: 2px;
-  font-size: 9px;
-  color: #666;
+  left: 3px;
+  color: #747d90;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
   pointer-events: none;
-  z-index: 10;
 }
 
-/* Context Menu */
-.context-menu {
-  position: fixed;
-  background-color: white;
-  border: 2px solid #333;
-  border-radius: 6px;
-  padding: 10px 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
-  font-weight: bold;
-  font-size: 14px;
-  z-index: 1000;
-  user-select: none;
-  transition: background-color 0.2s;
+.grid-tip {
+  margin: .85rem .15rem 0;
+  color: #8a93a5;
+  font-size: .75rem;
 }
 
-.context-menu:hover {
-  background-color: #90EE90;
-}
-
-/* LEDTRÅDAR */
 .clues-container {
-  display: flex;
-  gap: 2rem;
-  text-align: left;
-  max-width: 500px;
-  max-height: 700px;
-  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
 .clues-column {
-  flex: 1;
+  min-width: 0;
 }
 
 .clues-column h3 {
-  border-bottom: 2px solid transparent;
-  padding-bottom: 5px;
-  margin-top: 0;
-  transition: border-color 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: 0 0 .65rem;
+  border-bottom: 1px solid #eceef4;
+  color: #525d73;
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.clues-column h3 span {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 7px;
+  background: #f1f0ff;
+  color: #6558d9;
+  font-size: .68rem;
 }
 
 .active-clue-header {
-  border-bottom-color: #FFCCFD !important;
-  color: #d63384; 
+  color: #5145b8 !important;
 }
 
 .clues-column ul {
-  list-style: none;
+  display: grid;
+  gap: .35rem;
+  margin: .65rem 0 0;
   padding: 0;
+  list-style: none;
 }
 
 .clues-column li {
-  margin-bottom: 10px;
-  font-size: 0.9rem;
-  line-height: 1.4;
-  padding: 4px;
-  border-radius: 4px;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: .45rem;
+  padding: .55rem .5rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #69748a;
+  font-size: .75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-.empty-msg {
+.clues-column li strong {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 7px;
+  background: #f2f3f7;
+  color: #4b566c;
+  font-size: .68rem;
+}
+
+.clues-column li.highlight-clue {
+  border-color: #e8e6fb;
+  background: #f8f7ff;
+  color: #4c5570;
+}
+
+.clues-column li.highlight-clue strong {
+  background: #e9e7ff;
+  color: #5145b8;
+}
+
+.clues-column li.empty-msg {
+  display: block;
+  color: #9299a8;
   font-style: italic;
-  color: #888;
 }
 
-@media (max-width: 1000px) {
-  .crossword-layout {
+.context-menu {
+  position: fixed;
+  z-index: 1000;
+  padding: .65rem .9rem;
+  border: 1px solid #e2e0fa;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(32, 39, 67, .15);
+  color: #5145b8;
+  font-size: .78rem;
+  font-weight: 750;
+  cursor: pointer;
+  user-select: none;
+}
+
+.context-menu:hover {
+  background: #f5f4ff;
+}
+
+.empty-card {
+  display: grid;
+  min-height: 300px;
+  align-content: center;
+  justify-items: center;
+  padding: 2rem;
+  text-align: center;
+}
+
+.empty-icon {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: 20px;
+  background: #f0efff;
+  color: #6558d9;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.empty-card h2 {
+  margin: 1rem 0 .25rem;
+  color: #222b40;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+
+.empty-card p {
+  margin: 0;
+  color: #8791a3;
+  font-size: .9rem;
+}
+
+@media (max-width: 1050px) {
+  .crossword-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 720px) {
+  .wordbank-card {
+    align-items: stretch;
     flex-direction: column;
-    align-items: center;
+    gap: 1.25rem;
   }
+
+  .wordbank-actions {
+    justify-items: stretch;
+  }
+
+  .wordbank-actions .term-count {
+    justify-self: start;
+  }
+
+  .action-group {
+    flex-wrap: wrap;
+  }
+
+  .action-group .primary-btn {
+    flex: 1 1 100%;
+  }
+
+  .action-group .secondary-btn {
+    flex: 1;
+  }
+
+  .grid-panel,
+  .clues-panel,
+  .wordbank-card {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 520px) {
   .clues-container {
-    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel-heading {
+    align-items: flex-start;
+  }
+
+  .keyboard-hint {
+    max-width: 120px;
   }
 }
 </style>
