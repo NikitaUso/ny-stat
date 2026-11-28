@@ -63,11 +63,19 @@
           class="flashcard"
           :class="{ flipped: isFlipped }"
           :aria-label="isFlipped ? 'Visa begreppet' : 'Visa definitionen'"
+          :aria-pressed="isFlipped"
           @click="isFlipped = !isFlipped"
         >
-          <span class="card-label">{{ isFlipped ? 'Definition' : 'Begrepp' }}</span>
-          <span class="card-content">{{ isFlipped ? currentCard.definition : currentCard.term }}</span>
-          <span class="card-hint">{{ isFlipped ? 'Klicka för att vända tillbaka' : 'Klicka för att visa svaret' }}</span>
+          <span class="flashcard-face flashcard-front" aria-hidden="true">
+            <span class="card-label">Begrepp</span>
+            <span class="card-content">{{ currentCard.term }}</span>
+            <span class="card-hint">Klicka för att visa svaret</span>
+          </span>
+          <span class="flashcard-face flashcard-back" aria-hidden="true">
+            <span class="card-label">Definition</span>
+            <span class="card-content">{{ currentCard.definition }}</span>
+            <span class="card-hint">Klicka för att vända tillbaka</span>
+          </span>
         </button>
       </div>
 
@@ -173,20 +181,25 @@ select:focus { border-color: #9289e6; box-shadow: 0 0 0 3px rgba(101, 88, 217, .
 .card-count i { color: #969caf; font-size: .74rem; font-style: normal; font-weight: 600; }
 .category-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .category-name b { margin: 0 .25rem; color: #b3b8c5; }
-.card-stage { position: relative; width: min(820px, calc(100% - 28px)); margin: 0 auto; isolation: isolate; }
+.card-stage { position: relative; width: min(820px, calc(100% - 28px)); margin: 0 auto; isolation: isolate; perspective: 1400px; }
 .card-stage::before, .card-stage::after { position: absolute; inset: 9px -8px -8px 8px; z-index: -1; border: 1px solid #e4e3f7; border-radius: 25px; background: #eeedfb; content: ''; transform: rotate(1.2deg); }
 .card-stage::after { inset: 5px -4px -4px 4px; background: #f7f6ff; transform: rotate(.5deg); }
-.flashcard { display: flex; width: 100%; min-height: 390px; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: clamp(1.5rem, 5vw, 3.5rem); border: 1px solid rgba(255,255,255,.18); border-radius: 25px; background: linear-gradient(140deg, #282452 0%, #5145a4 58%, #766be0 100%); box-shadow: 0 24px 60px rgba(46, 38, 116, .2); color: #fff; text-align: center; cursor: pointer; transition: background .25s ease, transform .2s ease, box-shadow .2s ease; }
-.flashcard:hover { transform: translateY(-3px); box-shadow: 0 30px 65px rgba(46, 38, 116, .25); }
-.flashcard.flipped { border-color: #e8e6fa; background: linear-gradient(140deg, #fff 0%, #f8f7ff 100%); color: #222b40; }
+.flashcard { position: relative; display: block; width: 100%; min-height: 390px; padding: 0; border: 0; border-radius: 25px; background: transparent; box-shadow: 0 24px 60px rgba(46, 38, 116, .2); color: inherit; font: inherit; text-align: center; cursor: pointer; transform-style: preserve-3d; transition: transform .68s cubic-bezier(.2,.8,.2,1), box-shadow .25s ease; }
+.flashcard:hover:not(.flipped) { transform: translateY(-3px); box-shadow: 0 30px 65px rgba(46, 38, 116, .25); }
+.flashcard.flipped { transform: rotateY(180deg); }
+.flashcard:focus-visible { outline: 3px solid #9188e7; outline-offset: 5px; }
+.flashcard-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: clamp(1.5rem, 5vw, 3.5rem); border: 1px solid rgba(255,255,255,.18); border-radius: 25px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flashcard-front { background: linear-gradient(140deg, #282452 0%, #5145a4 58%, #766be0 100%); color: #fff; }
+.flashcard-back { transform: rotateY(180deg); border-color: #e8e6fa; background: linear-gradient(140deg, #fff 0%, #f8f7ff 100%); color: #222b40; }
 .card-label { padding: .42rem .75rem; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(255,255,255,.08); color: #dedbff; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-.flipped .card-label { border-color: #e6e3ff; background: #f1efff; color: #6558d9; }
+.flashcard-back .card-label { border-color: #e6e3ff; background: #f1efff; color: #6558d9; }
 .card-content { max-width: 680px; color: inherit; font-size: clamp(1.35rem, 3.5vw, 2rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.5; }
 .card-hint { color: rgba(255,255,255,.68); font-size: .82rem; }
-.flipped .card-hint { color: #8a91a3; }
+.flashcard-back .card-hint { color: #8a91a3; }
 .card-controls { display: flex; justify-content: center; gap: .7rem; margin-top: 1.25rem; }
 .secondary-btn { border: 1px solid #e1e4ed; background: #fff; color: #465168; }
 .secondary-btn:hover:not(:disabled) { transform: translateY(-1px); border-color: #b7b1ee; color: #5145c0; }
+@media (prefers-reduced-motion: reduce) { .flashcard { transition: none; } }
 @media (max-width: 680px) {
   .filter-controls { grid-template-columns: 1fr; }
   .filter-controls .primary-btn, .filter-controls .text-btn { width: 100%; }

@@ -380,10 +380,14 @@ const handleInput = (e, r, c) => {
   grid.value[r][c].input = val.slice(-1); // Ta bara sista tecknet om man skriver snabbt
 
   const cell = grid.value[r][c];
-  if ((hasChecked.value || cell.isCorrect || cell.isIncorrect) && cell.char) {
-    const hasAnswer = Boolean(cell.input);
-    cell.isCorrect = hasAnswer && cell.input.toUpperCase() === cell.char;
-    cell.isIncorrect = hasAnswer && !cell.isCorrect;
+  if (cell.char) {
+    if (!cell.input) {
+      cell.isCorrect = false;
+      cell.isIncorrect = false;
+    } else if (hasChecked.value || cell.isCorrect || cell.isIncorrect) {
+      cell.isCorrect = cell.input.toUpperCase() === cell.char;
+      cell.isIncorrect = !cell.isCorrect;
+    }
   }
 
   if (val) {
@@ -425,6 +429,8 @@ const moveFocus = (r, c, step) => {
       // Om vi backar (step -1) och rutan vi landar på har text, töm den
       if (step === -1 && nextCell.input) {
         grid.value[nextR][nextC].input = '';
+        grid.value[nextR][nextC].isCorrect = false;
+        grid.value[nextR][nextC].isIncorrect = false;
       }
 
       // Markera att vi flyttar automatiskt så cellClicked inte ändrar riktning
