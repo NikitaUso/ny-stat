@@ -132,7 +132,7 @@
 
 <script setup>
 import { ref, reactive, onMounted, nextTick } from 'vue';
-import { studyTerms } from '../data/studyData.js';
+import { getStudyClue, studyTerms } from '../data/studyData.js';
 
 const GRID_SIZE = 48;
 const crosswordTerms = studyTerms.filter(item => item.tools.includes('crossword'));
@@ -292,7 +292,7 @@ const generateCrossword = () => {
   activeDirection.value = 'across';
   
   const wordList = crosswordTerms
-    .map(item => ({ word: normalize(item.term), clue: item.definition }))
+    .map(item => ({ word: normalize(item.term), clue: getStudyClue(item) }))
     .filter(w => w.word.length > 2 && w.word.length <= GRID_SIZE);
 
   if (wordList.length === 0) {

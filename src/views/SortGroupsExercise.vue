@@ -1,5 +1,5 @@
 <template>
-  <ExerciseSession title="Sortera i grupper" description="Välj ett kort och en kategori, eller dra kortet till kategorin." :tasks="sortGroupTasks">
+  <ExerciseSession title="Sortera i grupper" description="Välj ett kort och en kategori, eller dra kortet till kategorin." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, tryAgain, nextQuestion }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
@@ -98,16 +98,12 @@ import { computed, ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { sortGroupTasks } from '../data/extraExercises.js';
 import { groupsAreCorrect } from '../data/exerciseCalculations.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...sortGroupTasks, ...createRecommendedTaskSets().sortGroupTasks];
 const placements = ref({});
-const selectedCardId = ref('');
-const selectedCard = computed(() => {
-  for (const task of sortGroupTasks) {
-    const card = task.cards.find(item => item.id === selectedCardId.value);
-    if (card) return card;
-  }
-  return null;
-});
+const selectedCard = ref(null);
+const selectedCardId = computed(() => selectedCard.value?.id ?? '');
 
 function unplacedCards(task) {
   return task.cards.filter(card => !placements.value[card.id]);
@@ -122,11 +118,11 @@ function assignedCount(task) {
 }
 
 function selectCard(card) {
-  selectedCardId.value = selectedCardId.value === card.id ? '' : card.id;
+  selectedCard.value = selectedCard.value?.id === card.id ? null : card;
 }
 
 function startDragging(event, card) {
-  selectedCardId.value = card.id;
+  selectedCard.value = card;
   event.dataTransfer?.setData('text/plain', card.id);
   if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
 }
@@ -134,7 +130,7 @@ function startDragging(event, card) {
 function assignToCategory(categoryId, hasSubmitted) {
   if (hasSubmitted || !selectedCardId.value) return;
   placements.value[selectedCardId.value] = categoryId;
-  selectedCardId.value = '';
+  selectedCard.value = null;
 }
 
 function dropIntoCategory(event, categoryId, hasSubmitted) {
@@ -142,7 +138,7 @@ function dropIntoCategory(event, categoryId, hasSubmitted) {
   const cardId = event.dataTransfer?.getData('text/plain') || selectedCardId.value;
   if (!cardId) return;
   placements.value[cardId] = categoryId;
-  selectedCardId.value = '';
+  selectedCard.value = null;
 }
 
 function checkGroups(task, submit) {
@@ -156,7 +152,7 @@ function categoryLabel(task, categoryId) {
 
 function goNext(task, nextQuestion) {
   placements.value = {};
-  selectedCardId.value = '';
+  selectedCard.value = null;
   nextQuestion();
 }
 </script>

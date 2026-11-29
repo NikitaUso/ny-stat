@@ -14,7 +14,7 @@ export function groupsAreCorrect(task, placements) {
 }
 
 export function correctChartTarget(task) {
-  if (task.chart.type === 'boxplot') return task.targetId;
+  if (task.chart.type === 'boxplot' || task.chart.type === 'histogram') return task.targetId;
   return task.chart.points.reduce((largest, point) => {
     const residual = Math.abs(point.y - (task.chart.intercept + task.chart.slope * point.x));
     const largestResidual = Math.abs(largest.y - (task.chart.intercept + task.chart.slope * largest.x));
@@ -65,6 +65,32 @@ function criticalZ(confidenceLevel) {
 }
 
 export function calculatePredictionMetrics(task, sliderValue) {
+  if (task.kind === 'sd-remove') {
+    const index = Math.round(sliderValue);
+    const removedValue = task.dataValues[index];
+    const meanBefore = task.dataValues.reduce((sum, value) => sum + value, 0) / task.dataValues.length;
+    const deviationBefore = Math.sqrt(
+      task.dataValues.reduce((sum, value) => sum + (value - meanBefore) ** 2, 0) / (task.dataValues.length - 1),
+    );
+    const remaining = task.dataValues.filter((_, valueIndex) => valueIndex !== index);
+    const meanAfter = remaining.reduce((sum, value) => sum + value, 0) / remaining.length;
+    const deviationAfter = Math.sqrt(
+      remaining.reduce((sum, value) => sum + (value - meanAfter) ** 2, 0) / (remaining.length - 1),
+    );
+    return [
+      { label: 's före borttagning', value: deviationBefore },
+      { label: `s efter att ${removedValue} tas bort`, value: deviationAfter },
+    ];
+  }
+  if (task.kind === 'confidence-n') {
+    const standardError = task.s / Math.sqrt(sliderValue);
+    const margin = criticalZ(task.confidenceLevel) * standardError;
+    return [
+      { label: 'Felmarginal', value: margin },
+      { label: 'Nedre gräns', value: task.estimate - margin },
+      { label: 'Övre gräns', value: task.estimate + margin },
+    ];
+  }
   if (task.kind === 'sem-n') {
     return [{ label: 'SEM', value: task.s / Math.sqrt(sliderValue) }];
   }

@@ -36,7 +36,7 @@
         <label class="filter-field">
           Antal kort
           <select v-model.number="cardCount" @change="resetRound">
-            <option v-for="count in 6" :key="count" :value="count + 4" :disabled="count + 4 > filteredTerms.length">
+            <option v-for="count in 6" :key="count" :value="count + 4" :disabled="count + 4 > maxPairingGroupSize">
               {{ count + 4 }} kort
             </option>
           </select>
@@ -46,8 +46,8 @@
         </button>
         <button v-else class="text-btn" @click="resetRound">Ändra urval</button>
       </div>
-      <p v-if="filteredTerms.length < 5" class="availability-note">
-        Det behövs minst 5 begrepp i urvalet för att starta.
+      <p v-if="maxPairingGroupSize < 5" class="availability-note">
+        Det behövs minst 5 begrepp inom samma ämne för att definitionerna ska gå att skilja åt.
       </p>
     </div>
 
@@ -148,7 +148,13 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { filterStudyTerms, getSubcategories, studyCategories } from '../data/studyData.js';
+import {
+  buildPairingRound,
+  filterStudyTerms,
+  getPairingGroups,
+  getSubcategories,
+  studyCategories,
+} from '../data/studyData.js';
 
 const selectedCategory = ref('all');
 const selectedSubcategory = ref('all');
@@ -161,21 +167,14 @@ const hasChecked = ref(false);
 
 const subcategories = computed(() => getSubcategories(selectedCategory.value));
 const filteredTerms = computed(() => filterStudyTerms(selectedCategory.value, selectedSubcategory.value));
-const canStart = computed(() => filteredTerms.value.length >= cardCount.value);
+const pairingGroups = computed(() => getPairingGroups(filteredTerms.value));
+const maxPairingGroupSize = computed(() => Math.max(0, ...pairingGroups.value.map(group => group.length)));
+const canStart = computed(() => pairingGroups.value.some(group => group.length >= cardCount.value));
 const availableTerms = computed(() => terms.value.filter(term => !isPlaced(term.id)));
 const selectedTerm = computed(() => terms.value.find(term => term.id === selectedTermId.value));
 const assignedCount = computed(() => matches.value.filter(match => match.assignedTermId).length);
 const correctCount = computed(() => matches.value.filter(match => match.assignedTermId === match.id).length);
 const feedbackVisible = computed(() => autoCheck.value || hasChecked.value);
-
-function shuffle(items) {
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled;
-}
 
 function resetRound() {
   terms.value = [];
@@ -196,21 +195,17 @@ function onSubcategoryChange() {
 }
 
 function fitCardCount() {
-  if (filteredTerms.value.length >= 5 && cardCount.value > filteredTerms.value.length) {
-    cardCount.value = Math.min(10, filteredTerms.value.length);
+  if (maxPairingGroupSize.value >= 5 && cardCount.value > maxPairingGroupSize.value) {
+    cardCount.value = Math.min(10, maxPairingGroupSize.value);
   }
 }
 
 function startRound() {
   if (!canStart.value) return;
 
-  const selectedItems = shuffle(filteredTerms.value).slice(0, cardCount.value);
-  terms.value = shuffle(selectedItems.map(({ id, term }) => ({ id, term })));
-  matches.value = shuffle(selectedItems).map(item => ({
-    id: item.id,
-    definition: item.definition,
-    assignedTermId: null,
-  }));
+  const round = buildPairingRound(filteredTerms.value, cardCount.value);
+  terms.value = round.terms;
+  matches.value = round.matches;
   selectedTermId.value = null;
   hasChecked.value = false;
 }

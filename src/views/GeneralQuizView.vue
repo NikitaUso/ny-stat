@@ -67,8 +67,11 @@
       </div>
       <div class="progress-track"><div class="progress-fill" :style="{ width: progress + '%' }"></div></div>
 
-      <p class="question-label">Vilket begrepp beskrivs?</p>
-      <h2 class="definition">{{ currentQuestion.definition }}</h2>
+      <p class="question-label">{{ currentQuestion.quizPrompt ?? 'Vilket begrepp beskrivs?' }}</p>
+      <h2 class="definition">{{ currentQuestion.clue }}</h2>
+      <p v-if="hasAnswered && currentQuestion.clue !== currentQuestion.definition" class="full-definition">
+        {{ currentQuestion.definition }}
+      </p>
 
       <div class="options">
         <button
@@ -98,7 +101,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { filterStudyTerms, getSubcategories, studyCategories } from '../data/studyData.js';
+import { buildQuizQuestions, filterStudyTerms, getSubcategories, studyCategories } from '../data/studyData.js';
 
 const selectedCategory = ref('all');
 const selectedSubcategory = ref('all');
@@ -114,15 +117,6 @@ const subcategories = computed(() => getSubcategories(selectedCategory.value));
 const filteredTerms = computed(() => filterStudyTerms(selectedCategory.value, selectedSubcategory.value));
 const currentQuestion = computed(() => questions.value[currentIndex.value]);
 const progress = computed(() => questions.value.length ? ((currentIndex.value + 1) / questions.value.length) * 100 : 0);
-
-function shuffle(items) {
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index--) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled;
-}
 
 function resetQuiz() {
   questions.value = [];
@@ -140,17 +134,7 @@ function onCategoryChange() {
 }
 
 function startQuiz() {
-  const terms = shuffle(filteredTerms.value);
-  questions.value = terms.map(term => {
-    const distractors = shuffle(filteredTerms.value.filter(candidate => candidate.id !== term.id))
-      .slice(0, 3)
-      .map(candidate => ({ id: candidate.id, term: candidate.term }));
-
-    return {
-      ...term,
-      options: shuffle([{ id: term.id, term: term.term }, ...distractors]),
-    };
-  });
+  questions.value = buildQuizQuestions(filteredTerms.value);
   currentIndex.value = 0;
   correctAnswers.value = 0;
   selectedOptionId.value = null;
@@ -456,6 +440,13 @@ select:focus {
   font-weight: 650;
   letter-spacing: -.02em;
   line-height: 1.5;
+}
+
+.full-definition {
+  margin: -1rem 0 1.5rem;
+  color: #606b81;
+  font-size: .92rem;
+  line-height: 1.55;
 }
 
 .options {

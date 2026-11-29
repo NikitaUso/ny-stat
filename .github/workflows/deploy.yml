@@ -29,7 +29,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build site
-        run: npm run build
+        env:
+          VITE_EXAM_API_BASE_URL: ${{ vars.VITE_EXAM_API_BASE_URL }}
+        run: |
+          case "$VITE_EXAM_API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::Set VITE_EXAM_API_BASE_URL to the HTTPS Render service URL."; exit 1 ;;
+          esac
+          npm run build
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact

@@ -8,9 +8,11 @@ import PairingView from './views/PairingView.vue';
 import MoreExercisesView from './views/MoreExercisesView.vue';
 import Tentor3View from './views/Tentor3View.vue';
 import GenereradeTentorView from './views/GenereradeTentorView.vue';
+import ExamGeneratorView from './views/ExamGeneratorView.vue';
 
 const routes = [
   // { path: '/quiz', component: QuizView },
+  { path: '/tentagenerator', component: ExamGeneratorView },
   { path: '/genererade-tentor', component: GenereradeTentorView },
   { path: '/quiz', component: GeneralQuizView },
   { path: '/flashcards', component: GeneralFlashcardsView },

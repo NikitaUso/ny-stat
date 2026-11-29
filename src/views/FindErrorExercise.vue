@@ -1,5 +1,5 @@
 <template>
-  <ExerciseSession title="Hitta felet" description="Klicka på den felaktiga frasen och välj en korrekt ersättning." :tasks="findErrorTasks">
+  <ExerciseSession title="Hitta felet" description="Klicka på den felaktiga frasen och välj en korrekt ersättning." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, tryAgain, nextQuestion, recordFirstTryMiss }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
@@ -44,6 +44,7 @@
           </template>
           <template v-else>
             <p>Den valda ersättningen stämmer inte. Försök igen.</p>
+            <p v-if="task.wrongExplanation">{{ task.wrongExplanation }}</p>
             <button class="secondary-btn" @click="retry(tryAgain)">Försök igen</button>
           </template>
         </div>
@@ -60,7 +61,9 @@
 import { ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { findErrorTasks } from '../data/extraExercises.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...findErrorTasks, ...createRecommendedTaskSets().findErrorTasks];
 const selectedFragment = ref(null);
 const phraseMessage = ref('');
 

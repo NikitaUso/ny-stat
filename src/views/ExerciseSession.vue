@@ -55,12 +55,19 @@ const props = defineProps({
 });
 
 function shuffle(items) {
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index--) {
+  const remaining = [...items];
+  for (let index = remaining.length - 1; index > 0; index--) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    [remaining[index], remaining[swapIndex]] = [remaining[swapIndex], remaining[index]];
   }
-  return shuffled;
+  const ordered = [];
+  while (remaining.length) {
+    const previous = ordered.at(-1);
+    const previousObjective = previous?.objective ?? previous?.id;
+    const nextIndex = remaining.findIndex(task => (task.objective ?? task.id) !== previousObjective);
+    ordered.push(remaining.splice(nextIndex === -1 ? 0 : nextIndex, 1)[0]);
+  }
+  return ordered;
 }
 
 const questions = ref(shuffle(props.tasks));

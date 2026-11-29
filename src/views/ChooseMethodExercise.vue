@@ -1,5 +1,5 @@
 <template>
-  <ExerciseSession title="Välj metod" description="Välj den bästa metoden och markera ledtråden som avgör valet." :tasks="chooseMethodTasks">
+  <ExerciseSession title="Välj metod" description="Välj den bästa metoden och markera ledtråden som avgör valet." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, tryAgain, nextQuestion }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
@@ -7,7 +7,7 @@
         <fieldset class="answer-group">
           <legend>1. Välj statistisk metod</legend>
           <button
-            v-for="method in methodOptions"
+            v-for="method in task.methodOptions ?? methodOptions"
             :key="method.id"
             class="choice-button"
             :class="{
@@ -55,7 +55,7 @@
           <p>Metod: <strong>{{ selectedMethodId === task.methodId ? 'rätt' : 'inte rätt' }}</strong>.</p>
           <p>Ledtråd: <strong>{{ task.clueOptions.find(clue => clue.id === selectedClueId)?.correct ? 'rätt' : 'inte rätt' }}</strong>.</p>
           <p v-if="answerCorrect">{{ task.explanation }}</p>
-          <p v-else>Kontrollera både syftet, variabeltypen och om observationerna hör ihop.</p>
+          <p v-else>{{ task.wrongExplanation ?? 'Kontrollera både syftet, variabeltypen och om observationerna hör ihop.' }}</p>
           <button v-if="!answerCorrect" class="secondary-btn" @click="retry(tryAgain)">Försök igen</button>
         </div>
         <button v-if="hasSubmitted && answerCorrect" class="primary-btn" @click="goNext(nextQuestion)">
@@ -70,7 +70,9 @@
 import { ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { chooseMethodTasks, methodOptions } from '../data/extraExercises.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...chooseMethodTasks, ...createRecommendedTaskSets().chooseMethodTasks];
 const selectedMethodId = ref('');
 const selectedClueId = ref('');
 

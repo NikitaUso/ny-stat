@@ -1,8 +1,14 @@
 <template>
-  <ExerciseSession title="Förutsäg och testa" description="Gör en förutsägelse först. Därefter låses reglaget upp så att du kan testa den." :tasks="predictionTasks">
+  <ExerciseSession title="Förutsäg och testa" description="Gör en förutsägelse först. Därefter låses reglaget upp så att du kan testa den." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, tryAgain, nextQuestion }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
+        <dl v-if="task.dataValues" class="facts">
+          <div>
+            <dt>Observationer</dt>
+            <dd>{{ task.dataValues.join(', ') }}</dd>
+          </div>
+        </dl>
         <fieldset class="prediction-options">
           <legend>Vad tror du händer?</legend>
           <button
@@ -25,7 +31,7 @@
         <section v-if="hasPredicted(task)" class="simulation-panel">
           <label class="slider-label" :for="`slider-${task.id}`">
             <span>{{ task.slider.label }}</span>
-            <strong>{{ formatNumber(sliderFor(task)) }}</strong>
+            <strong>{{ formatNumber(sliderDisplay(task, sliderFor(task))) }}</strong>
           </label>
           <input
             :id="`slider-${task.id}`"
@@ -38,8 +44,8 @@
             @input="setSlider(task, $event.target.value)"
           >
           <div class="slider-bounds">
-            <span>{{ task.slider.min }}</span>
-            <span>{{ task.slider.max }}</span>
+            <span>{{ formatNumber(sliderDisplay(task, task.slider.min)) }}</span>
+            <span>{{ formatNumber(sliderDisplay(task, task.slider.max)) }}</span>
           </div>
 
           <div class="metric-cards">
@@ -94,9 +100,9 @@
         <p v-else class="locked-note">Reglaget låses upp när du har svarat.</p>
 
         <div v-if="hasSubmitted" class="answer-feedback" :class="answerCorrect ? 'success' : 'incorrect'" aria-live="polite">
-          <p v-if="answerCorrect">{{ task.explanation }}</p>
+          <p v-if="answerCorrect">{{ explanationFor(task) }}</p>
           <template v-else>
-            <p>Förutsägelsen stämde inte. Testa reglaget och försök sedan igen.</p>
+            <p>{{ task.wrongExplanation ?? 'Förutsägelsen stämde inte. Testa reglaget och försök sedan igen.' }}</p>
             <button class="secondary-btn" @click="retry(task, tryAgain)">Försök igen</button>
           </template>
         </div>
@@ -113,13 +119,23 @@ import { ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { predictionTasks } from '../data/extraExercises.js';
 import { calculatePredictionMetrics } from '../data/exerciseCalculations.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...predictionTasks, ...createRecommendedTaskSets().predictionTasks];
 const sliderValues = ref({});
 const predictions = ref({});
 const unlockedTaskIds = ref([]);
 
 function sliderFor(task) {
   return sliderValues.value[task.id] ?? task.slider.start;
+}
+
+function sliderDisplay(task, value) {
+  return task.slider.values?.[Math.round(value)] ?? value;
+}
+
+function explanationFor(task) {
+  return task.explanationFor?.(sliderFor(task)) ?? task.explanation;
 }
 
 function setSlider(task, value) {
@@ -153,6 +169,9 @@ function currentMetrics(task) {
 }
 
 function sliderSamples(task) {
+  if (task.kind === 'sd-remove') {
+    return task.dataValues.map((_, index) => index);
+  }
   return Array.from({ length: 11 }, (_, index) =>
     task.slider.min + ((task.slider.max - task.slider.min) * index) / 10
   );
@@ -207,6 +226,10 @@ function formatNumber(value) {
 <style scoped>
 .task-card { display: grid; gap: .9rem; }
 .task-prompt { color: #293348; font-size: 1rem; font-weight: 700; line-height: 1.55; }
+.facts { display: grid; gap: .35rem; padding: .8rem 1rem; border: 1px solid #e6e9f1; border-radius: 12px; background: #fafbfe; }
+.facts div { display: flex; justify-content: space-between; gap: 1rem; }
+.facts dt { color: #758096; font-size: .84rem; }
+.facts dd { margin: 0; color: #293348; font-size: .85rem; font-weight: 800; text-align: right; }
 .prediction-options { display: flex; flex-wrap: wrap; gap: .55rem; padding: 0; border: 0; }
 .prediction-options legend { width: 100%; margin-bottom: .15rem; color: #606b81; font-size: .82rem; font-weight: 800; }
 .prediction-option { min-height: 42px; padding: .6rem .8rem; border: 1px solid #e1e4ed; border-radius: 10px; background: #fff; color: #465168; font: inherit; font-size: .84rem; cursor: pointer; }

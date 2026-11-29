@@ -1,5 +1,5 @@
 <template>
-  <ExerciseSession title="Tolka resultat" description="Läs av resultatet och fyll i talet och tolkningen som saknas." :tasks="interpretResultTasks">
+  <ExerciseSession title="Tolka resultat" description="Läs av resultatet och fyll i talet och tolkningen som saknas." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, tryAgain, nextQuestion }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
@@ -56,7 +56,8 @@
         <div v-if="hasSubmitted" class="answer-feedback" :class="answerCorrect ? 'success' : 'incorrect'" aria-live="polite">
           <p v-if="answerCorrect">{{ task.explanation }}</p>
           <template v-else>
-            <p>Kontrollera både uträkningen och vilken variabel eller slutsats talet gäller.</p>
+            <p>Talet: {{ isNumberCorrect(task) ? 'rätt' : 'inte rätt' }}. Tolkningen: {{ isWordCorrect(task) ? 'rätt' : 'inte rätt' }}.</p>
+            <p>{{ task.wrongExplanation ?? 'Kontrollera både uträkningen och vilken variabel eller slutsats talet gäller.' }}</p>
             <button class="secondary-btn" @click="retry(tryAgain)">Försök igen</button>
           </template>
         </div>
@@ -73,14 +74,22 @@ import { ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { interpretResultTasks } from '../data/extraExercises.js';
 import { matchesNumericAnswer } from '../data/exerciseCalculations.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...interpretResultTasks, ...createRecommendedTaskSets().interpretResultTasks];
 const numberInput = ref('');
 const selectedWordId = ref('');
 
+function isNumberCorrect(task) {
+  return matchesNumericAnswer(numberInput.value, task.numberAnswer, task.tolerance ?? 0.001);
+}
+
+function isWordCorrect(task) {
+  return selectedWordId.value === task.wordAnswer;
+}
+
 function checkAnswer(submit, task) {
-  const tolerance = task.tolerance ?? 0.001;
-  const numberCorrect = matchesNumericAnswer(numberInput.value, task.numberAnswer, tolerance);
-  submit(numberCorrect && selectedWordId.value === task.wordAnswer);
+  submit(isNumberCorrect(task) && isWordCorrect(task));
 }
 
 function retry(tryAgain) {

@@ -1,5 +1,5 @@
 <template>
-  <ExerciseSession title="Räkna stegvis" description="Gör en delberäkning i taget. Rätta delsteget innan du går vidare." :tasks="stepCalculationTasks">
+  <ExerciseSession title="Räkna stegvis" description="Gör en delberäkning i taget. Rätta delsteget innan du går vidare." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, nextQuestion, recordFirstTryMiss }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
@@ -103,7 +103,9 @@ import { ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { stepCalculationTasks } from '../data/extraExercises.js';
 import { matchesNumericAnswer } from '../data/exerciseCalculations.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...stepCalculationTasks, ...createRecommendedTaskSets().stepCalculationTasks];
 const stepIndex = ref(0);
 const stepInput = ref('');
 const selectedOptionId = ref('');

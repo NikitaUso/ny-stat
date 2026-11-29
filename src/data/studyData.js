@@ -9,12 +9,14 @@ export const studyCategories = [
           {
             "term": "Metod",
             "definition": "De praktiska verktyg och tekniker som används för att samla in, bearbeta och analysera data, till exempel enkäter och intervjuer.",
-            "topic": "Metod och forskningsdesign"
+            "topic": "Metod och forskningsdesign",
+            "quizDistractorGroup": "research-basics"
           },
           {
             "term": "Metodologi",
-            "definition": "Det övergripande sättet att se på hur kunskap kan tas fram. Metodologin hänger ihop med epistemologi och ontologi och vägleder valet av metod.",
-            "topic": "Metod och forskningsdesign"
+            "definition": "Ett övergripande synsätt på hur kunskap kan tas fram. Det hänger ihop med epistemologi och ontologi och vägleder valet av metod.",
+            "topic": "Metod och forskningsdesign",
+            "quizDistractorGroup": "research-basics"
           },
           {
             "term": "Epistemologi",
@@ -29,7 +31,8 @@ export const studyCategories = [
           {
             "term": "Experimentella studier",
             "definition": "Studier där forskaren medvetet förändrar en variabel och sedan mäter utfallet.",
-            "topic": "Metod och forskningsdesign"
+            "topic": "Metod och forskningsdesign",
+            "quizDistractorGroup": "research-basics"
           },
           {
             "term": "Randomisering",
@@ -49,27 +52,32 @@ export const studyCategories = [
           {
             "term": "Observationsstudier",
             "definition": "Studier där forskaren observerar det som sker utan att själv bestämma vem som utsätts för vad.",
-            "topic": "Metod och forskningsdesign"
+            "topic": "Metod och forskningsdesign",
+            "quizDistractorGroup": "research-basics"
           },
           {
             "term": "Population",
             "definition": "Hela den grupp som undersökningen handlar om och som man vill uttala sig om.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "population-sampling"
           },
           {
             "term": "Stickprov",
             "definition": "Den del av populationen som faktiskt undersöks.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "population-sampling"
           },
           {
             "term": "Inferens",
             "definition": "Att använda resultaten från ett stickprov för att dra slutsatser om hela populationen.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "population-sampling"
           },
           {
             "term": "Design",
             "definition": "Planeringen av hur en studie ska genomföras och hur data ska samlas in för att besvara forskningsfrågorna.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "research-basics"
           },
           {
             "term": "Deskription",
@@ -79,32 +87,38 @@ export const studyCategories = [
           {
             "term": "Parameter",
             "definition": "Ett numeriskt mått som beskriver en egenskap hos hela populationen, till exempel populationens medelålder.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "population-sampling"
           },
           {
             "term": "Urval",
             "definition": "Processen att välja vilka individer ur populationen som ska undersökas. Ordet används också om själva gruppen som valts ut.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "population-sampling"
           },
           {
             "term": "Urvalsram",
             "definition": "Den lista eller det register som används för att göra urvalet.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "sampling-designs"
           },
           {
             "term": "Obundet slumpmässigt urval",
             "definition": "Ett urval där varje möjligt stickprov av en viss storlek har samma sannolikhet att väljas, till exempel genom lottning.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "sampling-designs"
           },
           {
             "term": "Klusterurval",
-            "definition": "Man väljer slumpmässigt ut hela grupper, så kallade kluster. Vid ett enstegs klusterurval undersöker man sedan alla individer i de valda grupperna.",
-            "topic": "Population och urval"
+            "definition": "Man väljer slumpmässigt ut hela grupper. Vid ett enstegs urval undersöker man sedan alla individer i de valda grupperna.",
+            "topic": "Population och urval",
+            "quizDistractorGroup": "sampling-designs"
           },
           {
             "term": "Stratifierat urval",
             "definition": "Populationen delas först in i undergrupper, så kallade strata, utifrån vissa egenskaper. Sedan görs ett slumpmässigt urval inom varje grupp.",
-            "topic": "Population och urval"
+            "topic": "Population och urval",
+            "quizDistractorGroup": "sampling-designs"
           }
         ]
       },
@@ -138,7 +152,7 @@ export const studyCategories = [
           },
           {
             "term": "Reliabilitet",
-            "definition": "Hur tillförlitlig och stabil en mätning är. Hög reliabilitet innebär att mätningen ger liknande resultat när den upprepas under samma förutsättningar.",
+            "definition": "Hur tillförlitlig och stabil en mätning är. En sådan mätning ger liknande resultat när den upprepas under samma förutsättningar.",
             "topic": "Mätning och felkällor"
           },
           {
@@ -173,7 +187,7 @@ export const studyCategories = [
           },
           {
             "term": "Variabilitet",
-            "definition": "Här handlar det om hur mycket en skattning varierar från stickprov till stickprov. Större slumpmässiga stickprov ger vanligtvis mindre variation i skattningen.",
+            "definition": "Här handlar det om skillnader i en skattning mellan olika stickprov. Större slumpmässiga stickprov brukar ge mindre skillnader.",
             "topic": "Mätning och felkällor"
           },
           {
@@ -194,62 +208,78 @@ export const studyCategories = [
           {
             "term": "Nominaldata eller nominalskala",
             "definition": "Kategorier utan inbördes ordning, till exempel hårfärg.",
-            "topic": "Variabler och datatyper"
+            "topic": "Variabler och datatyper",
+            "quizDistractorGroup": "variable-types"
           },
           {
             "term": "Ordinaldata eller ordinalskala",
             "definition": "Kategorier som kan rangordnas, till exempel utbildningsnivå.",
-            "topic": "Variabler och datatyper"
+            "topic": "Variabler och datatyper",
+            "quizDistractorGroup": "variable-types"
           },
           {
             "term": "Diskreta data",
             "definition": "Numeriska data som bara kan anta vissa enskilda värden. Antalet barn i ett hushåll kan till exempel vara 3 eller 4.",
-            "topic": "Variabler och datatyper"
+            "topic": "Variabler och datatyper",
+            "quizDistractorGroup": "variable-types"
           },
           {
             "term": "Kontinuerliga data",
             "definition": "Numeriska data som i princip kan anta vilket värde som helst inom ett intervall, till exempel vikt eller temperatur.",
-            "topic": "Variabler och datatyper"
+            "topic": "Variabler och datatyper",
+            "quizDistractorGroup": "variable-types"
           },
           {
             "term": "Kvalitativa data och kategoriska data",
-            "definition": "Kvalitativa data beskriver egenskaper eller upplevelser, exempelvis genom intervjutext. Kategoriska data anger vilken kategori en observation tillhör.",
-            "topic": "Variabler och datatyper"
+            "definition": "Den ena typen beskriver egenskaper eller upplevelser, exempelvis genom intervjutext. Den andra anger vilken grupp eller klass en observation tillhör.",
+            "topic": "Variabler och datatyper",
+            "quizDistractorGroup": "variable-types"
           },
           {
             "term": "Kvantitativa data (numeriska data)",
             "definition": "Data i form av tal som kan räknas eller mätas och analyseras statistiskt.",
-            "topic": "Variabler och datatyper"
+            "topic": "Variabler och datatyper",
+            "quizDistractorGroup": "variable-types"
           },
           {
             "term": "Centralmått",
-            "definition": "Mått som beskriver vad som är ett typiskt eller centralt värde i en fördelning.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "definition": "Samlingsnamn för flera mått som beskriver vad som är ett typiskt eller centralt värde i en fördelning, utan att ange en viss beräkningsmetod.",
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "center-measures"
           },
           {
             "term": "Typvärde",
             "definition": "Det värde som förekommer oftast, alltså har högst frekvens.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "center-measures",
+            "quizPrompt": "Vilket specifikt centralmått beskrivs?"
           },
           {
             "term": "Median",
             "definition": "Det mittersta värdet när observationerna har sorterats. Vid ett jämnt antal numeriska observationer tar man medelvärdet av de två mittersta.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "center-measures",
+            "quizPrompt": "Vilket specifikt centralmått beskrivs?"
           },
           {
             "term": "Medelvärde",
             "definition": "Genomsnittet. Man summerar alla värden och delar med antalet observationer.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "center-measures",
+            "quizPrompt": "Vilket specifikt centralmått beskrivs?"
           },
           {
             "term": "Spridningsmått",
-            "definition": "Mått som beskriver hur mycket värdena varierar, till exempel variationsbredd och standardavvikelse.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "definition": "En samlingsbeteckning för mått som beskriver hur mycket värden varierar inom ett material.",
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "spread-measures"
           },
           {
             "term": "Variationsbredd",
             "definition": "Skillnaden mellan det största och det minsta värdet.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "spread-measures",
+            "quizPrompt": "Vilket specifikt spridningsmått beskrivs?"
           },
           {
             "term": "Kvartiler",
@@ -258,12 +288,14 @@ export const studyCategories = [
           },
           {
             "term": "Standardavvikelse",
-            "definition": "Ett mått på hur långt observationerna typiskt ligger från medelvärdet. Ju större standardavvikelsen är, desto mer utspridda är värdena.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "definition": "Ett mått på hur långt observationerna typiskt ligger från medelvärdet. Större värden betyder att observationerna är mer utspridda.",
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "spread-measures",
+            "quizPrompt": "Vilket specifikt spridningsmått beskrivs?"
           },
           {
             "term": "Symmetrisk fördelning",
-            "definition": "En fördelning där de två sidorna är spegelbilder av varandra kring mitten. I en symmetrisk normalfördelning ligger både medelvärdet och medianen i mitten.",
+            "definition": "En fördelning där de två sidorna är spegelbilder av varandra kring mitten. I en normalfördelning ligger både medelvärdet och medianen i mitten.",
             "topic": "Centralmått, spridning och fördelningar"
           },
           {
@@ -278,7 +310,7 @@ export const studyCategories = [
           },
           {
             "term": "Percentil",
-            "definition": "Ett gränsvärde i en sorterad fördelning. Vid den 90:e percentilen ligger ungefär 90 % av observationerna på eller under värdet.",
+            "definition": "Ett gränsvärde i en sorterad fördelning. Vid gränsvärdet för 90 % ligger ungefär 90 % av observationerna på eller under värdet.",
             "topic": "Centralmått, spridning och fördelningar"
           },
           {
@@ -288,8 +320,10 @@ export const studyCategories = [
           },
           {
             "term": "Varians",
-            "definition": "Ett spridningsmått som bygger på observationernas kvadrerade avstånd från medelvärdet. Standardavvikelsen är kvadratroten ur variansen.",
-            "topic": "Centralmått, spridning och fördelningar"
+            "definition": "Ett spridningsmått som bygger på observationernas kvadrerade avstånd från medelvärdet. Man får standardavvikelsen genom att ta kvadratroten ur detta mått.",
+            "topic": "Centralmått, spridning och fördelningar",
+            "quizDistractorGroup": "spread-measures",
+            "quizPrompt": "Vilket specifikt spridningsmått beskrivs?"
           },
           {
             "term": "Bessels korrigering",
@@ -309,16 +343,18 @@ export const studyCategories = [
           {
             "term": "Oberoende variabel (X)",
             "definition": "Den förklarande variabeln i en analys. Man undersöker hur utfallet Y varierar med X.",
-            "topic": "Samband och sannolikhet"
+            "topic": "Samband och sannolikhet",
+            "quizDistractorGroup": "variable-roles"
           },
           {
             "term": "Beroende variabel (Y)",
             "definition": "Responsvariabeln, alltså det utfall som mäts och vars variation man vill förklara.",
-            "topic": "Samband och sannolikhet"
+            "topic": "Samband och sannolikhet",
+            "quizDistractorGroup": "variable-roles"
           },
           {
             "term": "Statistiska samband",
-            "definition": "Två variabler samvarierar när vissa värden på den ena tenderar att förekomma tillsammans med vissa värden på den andra. Ett sådant samband kan ha flera möjliga orsaker.",
+            "definition": "Två variabler samvarierar när vissa värden på den ena tenderar att förekomma tillsammans med vissa värden på den andra. Det kan finnas flera möjliga orsaker.",
             "topic": "Samband och sannolikhet"
           },
           {
@@ -384,107 +420,136 @@ export const studyCategories = [
           {
             "term": "Punktskattning",
             "definition": "Ett enda värde som används för att uppskatta en populationsparameter. Stickprovets medelvärde kan till exempel användas för att uppskatta populationens medelvärde.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "estimation-terms"
           },
           {
             "term": "Konfidensintervall (intervallskattning)",
             "definition": "Ett intervall runt en punktskattning som visar osäkerheten i skattningen. Vid 95 % konfidensgrad ger metoden intervall som på lång sikt täcker den sanna populationsparametern i ungefär 95 % av fallen.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "estimation-terms",
+            "quizDistractorExcludes": ["95 % konfidensintervall"]
           },
           {
             "term": "Stickprovsvarians",
             "definition": "Ett mått på spridningen i stickprovet. Summera observationernas kvadrerade avvikelser från stickprovets medelvärde och dela summan med n − 1.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "estimation-terms"
           },
           {
             "term": "SEM (standardfel för medelvärdet)",
             "definition": "Visar hur mycket stickprovens medelvärden typiskt varierar om man upprepade gånger drar slumpmässiga stickprov av samma storlek.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "estimation-terms"
           },
           {
             "term": "Hypotesprövning",
             "definition": "En statistisk metod för att bedöma hur väl det man ser i stickprovet stämmer med en hypotes om populationen.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-statistics"
           },
           {
             "term": "Statistiskt signifikant",
-            "definition": "Ett resultat är statistiskt signifikant när p-värdet är mindre än eller lika med den valda signifikansnivån. Då förkastar man nollhypotesen.",
-            "topic": "Skattning och hypotesprövning"
+            "definition": "När p-värdet är mindre än eller lika med den valda signifikansnivån förkastar man nollhypotesen.",
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results"
           },
           {
             "term": "Hypotes",
             "definition": "Ett testbart påstående om en population, till exempel att två grupper har olika medelvärden.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "hypothesis-terms"
           },
           {
             "term": "Nollhypotes (H₀)",
             "definition": "Det påstående som testet utgår från. Ofta säger det att det saknas en skillnad, en effekt eller ett samband i populationen.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "hypothesis-terms"
           },
           {
             "term": "Alternativhypotes",
             "definition": "Det påstående som ställs mot nollhypotesen, till exempel att det finns en skillnad mellan två grupper.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "hypothesis-terms"
           },
           {
             "term": "P-värde",
             "definition": "Sannolikheten att få ett testresultat som är minst lika extremt som det observerade, om nollhypotesen är sann och testets antaganden gäller.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results",
+            "quizDistractorExcludes": ["Lågt p-värde, till exempel under 0,05", "Högt p-värde, till exempel över 0,05"]
           },
           {
             "term": "Lågt p-värde, till exempel under 0,05",
             "definition": "Ett så extremt resultat skulle vara ovanligt om nollhypotesen var sann. Om p-värdet är mindre än eller lika med den valda signifikansnivån förkastar man nollhypotesen.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results",
+            "quizDistractorExcludes": ["P-värde"]
           },
           {
             "term": "Högt p-värde, till exempel över 0,05",
             "definition": "Om p-värdet är större än signifikansnivån räcker underlaget inte för att förkasta nollhypotesen. Frågan om det finns en effekt är fortfarande öppen.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results",
+            "quizDistractorExcludes": ["P-värde"]
           },
           {
             "term": "Testvärde eller teststatistika",
             "definition": "Ett värde som beräknas från stickprovet och används för att bedöma hur mycket resultatet avviker från vad nollhypotesen förutsäger. Ett exempel är ett t-värde.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-statistics"
           },
           {
             "term": "Signifikansnivå (alfa, α)",
             "definition": "Gränsen som p-värdet jämförs med, ofta 0,05. Alfa anger den valda risken att förkasta en sann nollhypotes.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results"
           },
           {
             "term": "Typ 1-fel",
             "definition": "Falskt positivt. Man förkastar nollhypotesen trots att den är sann.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results"
           },
           {
             "term": "Typ 2-fel",
             "definition": "Falskt negativt. Man förkastar inte nollhypotesen trots att den är falsk. Testet missar alltså en effekt eller skillnad som finns.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-results"
           },
           {
             "term": "T-test",
             "definition": "Ett statistiskt test för medelvärden. Det kan exempelvis användas för att undersöka om två gruppers medelvärden skiljer sig åt.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-statistics",
+            "quizDistractorExcludes": ["Tvåsidigt t-test", "Ensidigt t-test"]
           },
           {
             "term": "Frihetsgrad (df)",
             "definition": "Antalet värden som kan variera fritt i en beräkning. Om tre värden har ett bestämt medelvärde kan två väljas fritt. Då är det tredje redan bestämt.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-statistics"
           },
           {
             "term": "Tvåsidigt t-test",
             "definition": "Ett t-test där man undersöker om det finns en skillnad åt något av hållen, exempelvis om två grupper har olika medelvärden.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-statistics",
+            "quizDistractorExcludes": ["T-test"]
           },
           {
             "term": "Ensidigt t-test",
             "definition": "Ett t-test där man i förväg anger vilken riktning man vill undersöka, till exempel om den ena gruppens medelvärde är högre än den andras.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "test-statistics",
+            "quizDistractorExcludes": ["T-test"]
           },
           {
             "term": "95 % konfidensintervall",
             "definition": "Om man upprepar undersökningen många gånger och beräknar ett intervall varje gång, kommer ungefär 95 % av intervallen att innehålla den sanna populationsparametern.",
-            "topic": "Skattning och hypotesprövning"
+            "topic": "Skattning och hypotesprövning",
+            "quizDistractorGroup": "estimation-terms",
+            "quizDistractorExcludes": ["Konfidensintervall (intervallskattning)"]
           }
         ]
       },
@@ -503,7 +568,7 @@ export const studyCategories = [
           },
           {
             "term": "Signifikant samband",
-            "definition": "Ett samband som ger ett p-värde på eller under den valda signifikansnivån när man testar nollhypotesen om att variablerna är oberoende.",
+            "definition": "När ett test av nollhypotesen om oberoende ger ett p-värde på eller under den valda signifikansnivån.",
             "topic": "Korstabeller och chi-två-test"
           },
           {
@@ -523,7 +588,7 @@ export const studyCategories = [
           },
           {
             "term": "Korrelation",
-            "definition": "Beskriver hur två kvantitativa variabler samvarierar. Vid linjär korrelation undersöker man sambandets styrka och riktning längs en rät linje.",
+            "definition": "Beskriver hur två kvantitativa variabler samvarierar. Vid ett linjärt samband undersöker man styrkan och riktningen längs en rät linje.",
             "topic": "Korrelation och regression"
           },
           {
@@ -689,12 +754,12 @@ export const studyCategories = [
           },
           {
             "term": "Sannolikhetsurval",
-            "definition": "Urvalsmetoder där varje enhet i populationen har en känd sannolikhet, större än noll, att bli vald.",
+            "definition": "Varje enhet i populationen har en känd sannolikhet, större än noll, att bli vald.",
             "topic": "Urvalsmetoder och felkällor"
           },
           {
             "term": "Icke-sannolikhetsurval",
-            "definition": "Urvalsmetoder där sannolikheten att en viss enhet väljs inte är känd.",
+            "definition": "Sannolikheten att en viss enhet väljs är inte känd.",
             "topic": "Urvalsmetoder och felkällor"
           },
           {
@@ -764,7 +829,7 @@ export const studyCategories = [
           },
           {
             "term": "Ömsesidigt uteslutande",
-            "definition": "Två kategorier eller intervall är ömsesidigt uteslutande om samma observation bara kan tillhöra en av dem.",
+            "definition": "Två kategorier eller intervall har den här egenskapen när varje observation bara kan tillhöra en av dem.",
             "topic": "Att beskriva data och samband"
           },
           {
@@ -789,7 +854,7 @@ export const studyCategories = [
           },
           {
             "term": "Samband",
-            "definition": "Ett samband finns när vissa värden på den ena variabeln tenderar att förekomma tillsammans med vissa värden på den andra.",
+            "definition": "Vissa värden på den ena variabeln tenderar att förekomma tillsammans med vissa värden på den andra.",
             "topic": "Att beskriva data och samband"
           },
           {
@@ -799,7 +864,7 @@ export const studyCategories = [
           },
           {
             "term": "Korrelation",
-            "definition": "Ett mått på hur två variabler samvarierar. Linjär korrelation beskriver hur väl deras värden följer ett rätlinjigt mönster och i vilken riktning.",
+            "definition": "Ett mått på hur två variabler samvarierar. Ett linjärt samband beskriver hur väl deras värden följer ett rätlinjigt mönster och i vilken riktning.",
             "topic": "Att beskriva data och samband"
           },
           {
@@ -824,7 +889,7 @@ export const studyCategories = [
         "terms": [
           {
             "term": "Slumpvariabel (stokastisk variabel)",
-            "definition": "En variabel som får ett numeriskt värde utifrån utfallet av ett slumpförsök.",
+            "definition": "En variabel vars numeriska värde bestäms av utfallet av ett slumpförsök.",
             "topic": "Sannolikhet, skattningar och osäkerhet"
           },
           {
@@ -834,7 +899,7 @@ export const studyCategories = [
           },
           {
             "term": "Standardnormalfördelning",
-            "definition": "En normalfördelning med medelvärdet 0 och standardavvikelsen 1. Den används för att beräkna sannolikheter med hjälp av z-värden.",
+            "definition": "En klockformad fördelning centrerad vid 0 med standardavvikelsen 1. Den används för att beräkna sannolikheter med hjälp av z-värden.",
             "topic": "Sannolikhet, skattningar och osäkerhet"
           },
           {
@@ -844,7 +909,7 @@ export const studyCategories = [
           },
           {
             "term": "Kovarians",
-            "definition": "Ett mått på hur två slumpvariabler samvarierar. Positiv kovarians innebär att höga värden på den ena tenderar att förekomma med höga värden på den andra. Vid negativ kovarians tenderar höga värden på den ena att förekomma med låga värden på den andra.",
+            "definition": "Ett mått på hur två slumpvariabler samvarierar. Ett positivt värde innebär att höga värden på den ena tenderar att förekomma med höga värden på den andra. Vid ett negativt värde tenderar höga värden på den ena att förekomma med låga värden på den andra.",
             "topic": "Sannolikhet, skattningar och osäkerhet"
           },
           {
@@ -884,7 +949,7 @@ export const studyCategories = [
           },
           {
             "term": "Felmarginal",
-            "definition": "Det värde som läggs till och dras ifrån en punktskattning för att skapa ett symmetriskt konfidensintervall. Felmarginalen beror på konfidensgraden och skattningens standardfel.",
+            "definition": "Det värde som läggs till och dras ifrån en punktskattning för att skapa ett symmetriskt konfidensintervall. Det beror på konfidensgraden och skattningens standardfel.",
             "topic": "Sannolikhet, skattningar och osäkerhet"
           },
           {
@@ -899,7 +964,7 @@ export const studyCategories = [
           },
           {
             "term": "Robust",
-            "definition": "En statistisk metod är robust om den fortfarande ger tillförlitliga resultat när vissa av metodens antaganden inte är helt uppfyllda.",
+            "definition": "En statistisk metod fortsätter ge tillförlitliga resultat även när vissa av metodens antaganden inte är helt uppfyllda.",
             "topic": "Sannolikhet, skattningar och osäkerhet"
           },
           {
@@ -939,7 +1004,7 @@ export const studyCategories = [
           },
           {
             "term": "Oberoende urval",
-            "definition": "Urval där observationerna i den ena gruppen är oberoende av observationerna i den andra gruppen.",
+            "definition": "Observationerna i den ena gruppen påverkas inte av vilka observationer som finns i den andra gruppen.",
             "topic": "Två variabler och jämförelser mellan grupper"
           },
           {
@@ -969,17 +1034,17 @@ export const studyCategories = [
           },
           {
             "term": "Statistiskt oberoende",
-            "definition": "Två variabler är statistiskt oberoende när fördelningen av den ena är densamma oavsett vilket värde den andra har.",
+            "definition": "Fördelningen av den ena variabeln är densamma oavsett vilket värde den andra har.",
             "topic": "Fördelningar i korstabeller"
           },
           {
             "term": "Statistiskt beroende",
-            "definition": "Fördelningen av den ena variabeln skiljer sig åt beroende på vilket värde den andra variabeln har.",
+            "definition": "Fördelningen av den ena variabeln ändras mellan olika värden på den andra variabeln.",
             "topic": "Fördelningar i korstabeller"
           },
           {
             "term": "Förväntade frekvenser",
-            "definition": "De antal observationer man skulle förvänta sig i varje kategori eller cell om nollhypotesen var sann.",
+            "definition": "Antalet observationer som hamnar i varje kategori eller cell om nollhypotesen är sann.",
             "topic": "Fördelningar i korstabeller"
           },
           {
@@ -994,12 +1059,12 @@ export const studyCategories = [
           },
           {
             "term": "Residual",
-            "definition": "I en korstabell är residualen skillnaden mellan cellens observerade och förväntade antal.",
+            "definition": "I en korstabell är det skillnaden mellan cellens observerade och förväntade antal.",
             "topic": "Fördelningar i korstabeller"
           },
           {
             "term": "Oddskvot",
-            "definition": "Oddset för en händelse i en grupp dividerat med oddset för samma händelse i en annan grupp. En oddskvot på 1 innebär att oddsen är lika.",
+            "definition": "Oddset för en händelse i en grupp dividerat med oddset för samma händelse i en annan grupp. Värdet 1 innebär att oddsen är lika.",
             "topic": "Fördelningar i korstabeller"
           },
           {
@@ -1024,8 +1089,9 @@ export const studyCategories = [
           },
           {
             "term": "Modell",
-            "definition": "En förenklad beskrivning av ett samband i en population. En rät linje kan till exempel användas som modell för sambandet mellan två kvantitativa variabler.",
-            "topic": "Regressionsanalys och prediktion"
+            "definition": "En förenklad beskrivning av ett samband i en population. En rät linje kan till exempel sammanfatta sambandet mellan två kvantitativa variabler.",
+            "topic": "Regressionsanalys och prediktion",
+            "quizDistractorExcludes": ["Sannolikhetsmodell (stokastisk modell)"]
           },
           {
             "term": "Prediktionsekvation",
@@ -1049,7 +1115,7 @@ export const studyCategories = [
           },
           {
             "term": "Deterministisk",
-            "definition": "Ett samband är deterministiskt när ett visst värde på x alltid ger exakt samma värde på y.",
+            "definition": "Vid ett visst värde på x finns bara ett möjligt värde på y, utan slumpmässig variation.",
             "topic": "Regressionsanalys och prediktion"
           },
           {
@@ -1059,8 +1125,9 @@ export const studyCategories = [
           },
           {
             "term": "Sannolikhetsmodell (stokastisk modell)",
-            "definition": "En modell där ett visst x-värde kan motsvara flera olika y-värden eftersom det finns slumpmässig variation i sambandet.",
-            "topic": "Regressionsanalys och prediktion"
+            "definition": "För ett visst x-värde kan flera olika y-värden förekomma eftersom sambandet innehåller slumpmässig variation.",
+            "topic": "Regressionsanalys och prediktion",
+            "quizDistractorExcludes": ["Modell"]
           },
           {
             "term": "Betingad standardavvikelse",
@@ -1216,12 +1283,14 @@ export const studyCategories = [
           {
             "term": "X, Y",
             "definition": "Två variabler. I regression är X den förklarande variabeln och Y utfallet som man vill förklara.",
-            "topic": "Variabler och stickprovsmått"
+            "topic": "Variabler och stickprovsmått",
+            "quizDistractorGroup": "variable-roles"
           },
           {
             "term": "x, y",
             "definition": "Enskilda värden som variablerna X och Y kan anta.",
-            "topic": "Variabler och stickprovsmått"
+            "topic": "Variabler och stickprovsmått",
+            "quizDistractorGroup": "variable-roles"
           },
           {
             "term": "i",
@@ -1231,7 +1300,8 @@ export const studyCategories = [
           {
             "term": "xᵢ, yᵢ",
             "definition": "Värdet på X respektive Y för observation nummer i.",
-            "topic": "Variabler och stickprovsmått"
+            "topic": "Variabler och stickprovsmått",
+            "quizDistractorGroup": "variable-roles"
           },
           {
             "term": "x̄, ȳ",
@@ -1488,3 +1558,91 @@ export const filterStudyTerms = (categoryName = 'all', subcategoryId = 'all') =>
     (categoryName === 'all' || term.category === categoryName) &&
     (subcategoryId === 'all' || `${term.category}::${term.subcategory}` === subcategoryId)
   );
+
+const normalizeTermLabel = term =>
+  term.normalize('NFKC').toLocaleLowerCase('sv-SE').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+const shuffleItems = (items, random = Math.random) => {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+};
+
+export const getStudyClue = term => term.clue ?? term.definition;
+
+export const getQuizDistractors = (term, terms = studyTerms) => {
+  const excludedLabels = new Set((term.quizDistractorExcludes ?? []).map(normalizeTermLabel));
+  const getUniqueCandidates = (candidates, allowOtherCategories = false) => {
+    const seenLabels = new Set([normalizeTermLabel(term.term)]);
+    return candidates.filter(candidate => {
+      const label = normalizeTermLabel(candidate.term);
+      if (
+        candidate.id === term.id ||
+        (!allowOtherCategories && candidate.category !== term.category) ||
+        !candidate.tools.includes('quiz') ||
+        excludedLabels.has(label) ||
+        seenLabels.has(label)
+      ) return false;
+      seenLabels.add(label);
+      return true;
+    });
+  };
+  const curated = term.quizDistractorGroup
+    ? getUniqueCandidates(terms.filter(candidate => candidate.quizDistractorGroup === term.quizDistractorGroup), true)
+    : [];
+  if (curated.length >= 3) return curated;
+  return getUniqueCandidates(terms.filter(candidate =>
+    candidate.category === term.category &&
+    candidate.topic === term.topic &&
+    candidate.tools.includes('quiz')
+  ));
+};
+
+export const buildQuizQuestions = (terms, random = Math.random) =>
+  shuffleItems(terms, random).map(term => {
+    const distractors = shuffleItems(getQuizDistractors(term, terms), random).slice(0, 3);
+    if (distractors.length !== 3) {
+      throw new Error(`Begreppet "${term.term}" saknar tre unika felalternativ i sin ämnesgrupp.`);
+    }
+
+    return {
+      ...term,
+      clue: getStudyClue(term),
+      options: shuffleItems(
+        [{ id: term.id, term: term.term }, ...distractors.map(({ id, term: label }) => ({ id, term: label }))],
+        random,
+      ),
+    };
+  });
+
+export const getPairingGroups = terms => {
+  const groups = new Map();
+  for (const term of terms) {
+    const groupId = `${term.category}::${term.topic ?? term.subcategory}`;
+    if (!groups.has(groupId)) groups.set(groupId, new Map());
+    const labels = groups.get(groupId);
+    if (!labels.has(normalizeTermLabel(term.term))) labels.set(normalizeTermLabel(term.term), term);
+  }
+  return [...groups.values()].map(labels => [...labels.values()]);
+};
+
+export const buildPairingRound = (terms, cardCount, random = Math.random) => {
+  const eligibleGroups = getPairingGroups(terms).filter(group => group.length >= cardCount);
+  if (!eligibleGroups.length) {
+    throw new RangeError(`Det finns ingen ämnesgrupp med minst ${cardCount} unika begrepp.`);
+  }
+
+  const groupIndex = Math.min(eligibleGroups.length - 1, Math.floor(random() * eligibleGroups.length));
+  const selectedItems = shuffleItems(eligibleGroups[groupIndex], random).slice(0, cardCount);
+  return {
+    terms: shuffleItems(selectedItems.map(({ id, term }) => ({ id, term })), random),
+    matches: shuffleItems(selectedItems, random).map(item => ({
+      id: item.id,
+      definition: getStudyClue(item),
+      assignedTermId: null,
+    })),
+  };
+};

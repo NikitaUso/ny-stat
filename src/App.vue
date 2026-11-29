@@ -14,6 +14,7 @@ const route = useRoute();
           <span>STATISTIK</span>
         </router-link>
         <div class="nav-links">
+          <router-link to="/tentagenerator" class="nav-link" :class="{ active: route.path.startsWith('/tentagenerator') }">Tentagenerator</router-link>
           <router-link to="/quiz" class="nav-link" :class="{ active: route.path.startsWith('/quiz') }">Quiz</router-link>
           <router-link to="/flashcards" class="nav-link" :class="{ active: route.path.startsWith('/flashcards') }">Flashcards</router-link>
           <router-link to="/para-ihop" class="nav-link" :class="{ active: route.path.startsWith('/para-ihop') }">Para ihop</router-link>

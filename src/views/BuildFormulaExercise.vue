@@ -1,5 +1,5 @@
 <template>
-  <ExerciseSession title="Bygg formeln" description="Välj symboler och placera dem i formelns tomma platser." :tasks="formulaTasks">
+  <ExerciseSession title="Bygg formeln" description="Välj symboler och placera dem i formelns tomma platser." :tasks="tasks">
     <template #default="{ task, hasSubmitted, answerCorrect, submit, tryAgain, nextQuestion }">
       <article class="task-card">
         <p class="task-prompt">{{ task.prompt }}</p>
@@ -58,6 +58,13 @@
             </span>
           </template>
 
+          <template v-else-if="task.layout === 'single'">
+            <span class="formula-prefix">{{ task.prefix }}</span>
+            <button class="formula-slot" :class="slotClass(task, 'value', hasSubmitted, answerCorrect)" :disabled="hasSubmitted" @click="placeInSlot('value', task)" @dragover.prevent @drop.prevent="dropInSlot($event, 'value', task)">
+              {{ symbolLabel(task, placements.value) ?? '?' }}
+            </button>
+          </template>
+
           <template v-else>
             <span class="formula-prefix">{{ task.prefix }}</span>
             <button class="formula-slot" :class="slotClass(task, 'left', hasSubmitted, answerCorrect)" :disabled="hasSubmitted" @click="placeInSlot('left', task)" @dragover.prevent @drop.prevent="dropInSlot($event, 'left', task)">
@@ -110,7 +117,9 @@ import { ref } from 'vue';
 import ExerciseSession from './ExerciseSession.vue';
 import { formulaTasks } from '../data/extraExercises.js';
 import { formulaIsCorrect } from '../data/exerciseCalculations.js';
+import { createRecommendedTaskSets } from '../data/recommendedExercises.js';
 
+const tasks = [...formulaTasks, ...createRecommendedTaskSets().formulaTasks];
 const placements = ref({});
 const selectedSymbolId = ref('');
 
