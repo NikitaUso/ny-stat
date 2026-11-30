@@ -194,12 +194,7 @@ function validateMultipleChoice(question, index, blueprint) {
   if (question.id !== blueprint.id) issues.push(`kryssfråga ${index + 1} har fel ID`);
   if (question.topic !== blueprint.topic) issues.push(`kryssfråga ${index + 1} följer inte ämnesupplägget`);
   if (question.type !== blueprint.type) issues.push(`kryssfråga ${index + 1} har fel frågetyp`);
-  if (blueprint.type === 'calculation' && !question.calculation) {
-    issues.push(`kryssfråga ${index + 1} ska ha en strukturerad beräkning`);
-  }
-  if (blueprint.type !== 'calculation' && question.calculation !== undefined) {
-    issues.push(`kryssfråga ${index + 1} har en beräkning men är inte av typen calculation`);
-  }
+  if (question.calculation !== undefined) issues.push(`kryssfråga ${index + 1} får inte kräva en egen beräkning`);
   if (!isString(question.prompt, 20, MAX_EXAM_TEXT_LENGTH)) issues.push(`kryssfråga ${index + 1} saknar tydlig fråga`);
   if (!isString(question.scenario, 20, 600) ||
       !question.scenario.toLocaleLowerCase('sv-SE').includes('fiktiv')) {
@@ -216,36 +211,23 @@ function validateMultipleChoice(question, index, blueprint) {
       issues.push(`kryssfråga ${index + 1} har ett ofullständigt alternativ`);
     }
   }
+  if (question.options.some(option => option && Object.hasOwn(option, 'value'))) {
+    issues.push(`kryssfråga ${index + 1} får inte innehålla numeriska facitvärden`);
+  }
+  if (question.options.every(option => typeof option?.text === 'string' &&
+      /^-?\d+(?:[,.]\d+)?$/u.test(option.text.trim()))) {
+    issues.push(`kryssfråga ${index + 1} har enbart numeriska svarsalternativ och kräver en uträkning`);
+  }
   if (!uniqueText(question.options.map(option => option?.id ?? ''))) issues.push(`kryssfråga ${index + 1} har dubbla alternativ-ID:n`);
   if (!uniqueText(question.options.map(option => option?.text ?? ''))) issues.push(`kryssfråga ${index + 1} har dubbla svarsalternativ`);
   if (!question.options.some(option => option?.id === question.correctOptionId)) issues.push(`kryssfråga ${index + 1} saknar giltigt rätt svar`);
   if (!isString(question.solution, 10, 700)) issues.push(`kryssfråga ${index + 1} saknar facitförklaring`);
 
-  if (question.calculation) {
-    const calculationErrors = calculationIssues(question.calculation, `kryssfråga ${index + 1}`, question.data ?? []);
-    issues.push(...calculationErrors);
-    if (!calculationErrors.length && Number.isInteger(question.calculation.decimals) &&
-        question.options.every(option => isFiniteNumber(option?.value))) {
-      const expected = computeCalculation(question.calculation);
-      const expectedRounded = typeof expected === 'number'
-        ? roundTo(expected, question.calculation.decimals)
-        : expected;
-      const matching = question.options.filter(option => typeof expectedRounded === 'number'
-        ? roundTo(option.value, question.calculation.decimals) === expectedRounded
-        : option.value === expectedRounded);
-      if (matching.length !== 1 || matching[0]?.id !== question.correctOptionId) {
-        issues.push(`kryssfråga ${index + 1} stämmer inte med serverberäknat facit efter avrundning`);
-      }
-      const roundedValues = question.options.map(option => roundTo(option.value, question.calculation.decimals));
-      if (!uniqueText(roundedValues)) issues.push(`kryssfråga ${index + 1} har alternativ som blir lika efter avrundning`);
-    } else if (!calculationErrors.length &&
-        question.options.every(option => isString(option?.value, 1, 80))) {
-      const matching = question.options.filter(option => option.value === computeCalculation(question.calculation));
-      if (matching.length !== 1 || matching[0]?.id !== question.correctOptionId) {
-        issues.push(`kryssfråga ${index + 1} stämmer inte med serverberäknat facit`);
-      }
-    } else if (!calculationErrors.length) {
-      issues.push(`kryssfråga ${index + 1} har felaktiga beräkningsalternativ`);
+  if (blueprint.rTemplateId) {
+    const correct = question.options.find(option => option?.id === question.correctOptionId);
+    if (question.correctOptionId !== blueprint.correctOptionId ||
+        normalizeText(correct?.text ?? '') !== normalizeText(blueprint.expectedAnswer ?? '')) {
+      issues.push(`kryssfråga ${index + 1} stämmer inte med R-exemplets verifierade facit`);
     }
   }
 
@@ -275,6 +257,7 @@ function validateLongTask(task, index, blueprint) {
   if (!task || typeof task !== 'object') return [`lång uppgift ${index + 1} saknas`];
   if (task.id !== blueprint.id) issues.push(`lång uppgift ${index + 1} har fel ID`);
   if (task.topic !== blueprint.topic) issues.push(`lång uppgift ${index + 1} följer inte ämnesupplägget`);
+  if (task.calculation !== undefined) issues.push(`lång uppgift ${index + 1} får inte kräva en egen beräkning`);
   if (!isString(task.scenario, 80, 1200)) issues.push(`lång uppgift ${index + 1} saknar sammanhängande scenario`);
   if (isString(task.scenario, 1, 1200) && !task.scenario.toLocaleLowerCase('sv-SE').includes('fiktiv')) {
     issues.push(`lång uppgift ${index + 1} måste märkas som fiktiv`);
@@ -285,69 +268,28 @@ function validateLongTask(task, index, blueprint) {
     return issues;
   }
   if (!uniqueText(task.subparts.map(part => part?.id ?? ''))) issues.push(`lång uppgift ${index + 1} har dubbla deluppgifts-ID:n`);
-  const partIds = new Set(task.subparts.map(part => part?.id).filter(Boolean));
   let pointsTotal = 0;
   let hasTextPart = false;
   for (const [partIndex, part] of task.subparts.entries()) {
     const context = `uppgift ${index + 1}, del ${part?.label ?? partIndex + 1}`;
     if (!part || !isString(part.id, 1, 24) || part.label !== ['a', 'b', 'c', 'd'][partIndex] ||
-        !isString(part.prompt, 10, 700) || !['number', 'text'].includes(part.responseType) ||
+        !isString(part.prompt, 10, 700) || part.responseType !== 'text' ||
         !isFiniteNumber(part.points) || part.points <= 0 || part.points > 5) {
-      issues.push(`${context} är ofullständig`);
+      issues.push(`${context} är ofullständig eller kräver ett numeriskt svar`);
       continue;
     }
     pointsTotal += part.points;
-    if (part.responseType === 'number') {
-      if (!part.calculation) {
-        issues.push(`${context} saknar strukturerad beräkning`);
-      } else {
-        issues.push(...calculationIssues(part.calculation, context, task.data ?? []));
-        if (part.calculation.type === 'linear_transform' &&
-            (!partIds.has(part.calculation.inputFromPart) ||
-             task.subparts.findIndex(candidate => candidate?.id === part.calculation.inputFromPart) >= partIndex ||
-             !Array.isArray(part.dependsOn) || !part.dependsOn.includes(part.calculation.inputFromPart) ||
-             task.subparts.find(candidate => candidate?.id === part.calculation.inputFromPart)?.responseType !== 'number')) {
-          issues.push(`${context} har ogiltig följdfelsreferens`);
-        }
-      }
-      if (!isString(part.unit, 0, 24)) issues.push(`${context} saknar enhet`);
-      if (!isString(part.solution, 5, 500)) issues.push(`${context} saknar facit`);
-      issues.push(...validateRubric(part.rubric, part.points, context));
-      if (Array.isArray(part.rubric) && part.rubric.length !== 1) {
-        issues.push(`${context}: numeriskt facit ska ha ett enda kriterium; bedöm metod i en separat fritextdel`);
-      }
-    } else {
-      hasTextPart = true;
-      if (part.calculation !== undefined) issues.push(`${context} ska inte innehålla ett numeriskt facit`);
-      if (!isString(part.solution, 10, 800)) issues.push(`${context} saknar facitförklaring`);
-      issues.push(...validateRubric(part.rubric, part.points, context));
+    hasTextPart = true;
+    if (part.calculation !== undefined || part.unit !== undefined || part.decimals !== undefined ||
+        part.dependsOn !== undefined) {
+      issues.push(`${context} innehåller otillåtna numeriska beräkningsfält`);
     }
-    if (part.dependsOn !== undefined &&
-        (!Array.isArray(part.dependsOn) ||
-         part.dependsOn.some(id => !partIds.has(id) || task.subparts.findIndex(candidate => candidate?.id === id) >= partIndex))) {
-      issues.push(`${context} hänvisar inte till en tidigare deluppgift`);
-    }
+    if (!isString(part.solution, 10, 800)) issues.push(`${context} saknar facitförklaring`);
+    issues.push(...validateRubric(part.rubric, part.points, context));
   }
   if (Math.abs(pointsTotal - 5) > 0.001) issues.push(`lång uppgift ${index + 1} ska ge exakt 5 poäng`);
   if (!hasTextPart) issues.push(`lång uppgift ${index + 1} måste pröva minst en motivering i fritext`);
   return issues;
-}
-
-function calculationNote(calculation) {
-  if (!calculation) return '';
-  const notes = {
-    sample_sd: 'Använd stickprovsstandardavvikelsen s och dela med n − 1.',
-    population_sd: 'Använd populationsstandardavvikelsen σ och dela med n.',
-    q1: 'Använd kursens kvartilmetod: Q₁ är medianen i den nedre halvan.',
-    q3: 'Använd kursens kvartilmetod: Q₃ är medianen i den övre halvan.',
-    iqr: 'Använd kursens kvartilmetod: Q₁ och Q₃ är medianerna av halvorna.',
-    lower_fence: 'Använd kursens kvartilmetod och gränsen Q₁ − 1,5 × IQR.',
-    upper_fence: 'Använd kursens kvartilmetod och gränsen Q₃ + 1,5 × IQR.',
-    remove_sd_change: 'Använd stickprovsstandardavvikelsen s med nämnaren n − 1.',
-    linear_transform: 'Använd ditt svar från den angivna föregående deluppgiften.',
-  };
-  const note = notes[calculation.type];
-  return note ? ` ${note}` : '';
 }
 
 export function validateGeneratedExam(raw, blueprint) {
@@ -358,6 +300,15 @@ export function validateGeneratedExam(raw, blueprint) {
   }
   if (!Array.isArray(raw.longTasks) || raw.longTasks.length !== 3) {
     issues.push('tentan måste ha exakt 3 längre uppgifter');
+  }
+  const rQuestionBlueprint = blueprint.questionBlueprint.filter(item => item.rTemplateId);
+  if (rQuestionBlueprint.length !== 3 ||
+      new Set(rQuestionBlueprint.map(item => item.rRole)).size !== 3 ||
+      !['code', 'output', 'code_output'].every(role => rQuestionBlueprint.some(item => item.rRole === role))) {
+    issues.push('upplägget måste innehålla exakt en R-fråga av varje kryssroll');
+  }
+  if (blueprint.longTasks.filter(item => item.rTemplateId).length !== 1) {
+    issues.push('upplägget måste innehålla exakt en längre R-uppgift');
   }
   if (issues.length) throw new ExamValidationError(issues);
 
@@ -374,13 +325,18 @@ export function validateGeneratedExam(raw, blueprint) {
       id: question?.id,
       topic: question?.topic,
       scenario,
-      prompt: `${question?.prompt ?? ''}${calculationNote(question?.calculation)}`,
+      prompt: question?.prompt ?? '',
       data: question?.data ?? [],
       options: question?.options ?? [],
       correctOptionId: question?.correctOptionId,
-      calculation: question?.calculation,
       solution: question?.solution,
       points: 1,
+      ...(blueprint.questionBlueprint[index].rTemplateId ? {
+        rMaterial: blueprint.questionBlueprint[index].rMaterial,
+        verifiedFacts: blueprint.questionBlueprint[index].verifiedFacts,
+        rTemplateId: blueprint.questionBlueprint[index].rTemplateId,
+        rRole: blueprint.questionBlueprint[index].rRole,
+      } : {}),
     };
   });
   const longTasks = raw.longTasks.map((task, index) => {
@@ -390,18 +346,10 @@ export function validateGeneratedExam(raw, blueprint) {
     for (const part of task?.subparts ?? []) {
       if (part?.id) allIds.push(`${task.id}:${part.id}`);
     }
-    const previousAnswers = {};
     const subparts = (task?.subparts ?? []).map(part => {
       const safePart = part && typeof part === 'object' ? part : {};
-      let answer;
-      if (safePart.calculation && !calculationIssues(safePart.calculation, '', task?.data ?? []).length) {
-        answer = computeCalculation(safePart.calculation, previousAnswers);
-      }
-      if (typeof answer === 'number' && safePart.id) previousAnswers[safePart.id] = answer;
       return {
         ...safePart,
-        prompt: `${safePart.prompt ?? ''}${calculationNote(safePart.calculation)}`,
-        answer,
       };
     });
     return {
@@ -411,6 +359,12 @@ export function validateGeneratedExam(raw, blueprint) {
       data: task?.data ?? [],
       subparts,
       points: 5,
+      ...(blueprint.longTasks[index].rTemplateId ? {
+        rMaterial: blueprint.longTasks[index].rMaterial,
+        verifiedFacts: blueprint.longTasks[index].verifiedFacts,
+        longAnswers: blueprint.longTasks[index].longAnswers,
+        rTemplateId: blueprint.longTasks[index].rTemplateId,
+      } : {}),
     };
   });
   if (!uniqueText(allIds)) issues.push('ID:n måste vara unika i hela tentan');

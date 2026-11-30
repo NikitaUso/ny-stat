@@ -37,7 +37,7 @@ function schemaFromExample(value) {
     );
     return objectSchema(properties);
   }
-  if (typeof value === 'number') return Number.isInteger(value) ? { type: 'integer' } : numberSchema;
+  if (typeof value === 'number') return Number.isInteger(value) ? { type: 'integer' } : NUMBER_SCHEMA;
   if (typeof value === 'boolean') return { type: 'boolean' };
   return STRING_SCHEMA;
 }
@@ -52,23 +52,6 @@ const RUBRIC_SCHEMA = {
   }),
 };
 
-const CALCULATION_SCHEMA = objectSchema({
-  type: STRING_SCHEMA,
-  values: { type: 'array', items: NUMBER_SCHEMA },
-  unit: STRING_SCHEMA,
-  decimals: { type: 'integer' },
-  removeIndex: { type: 'integer' },
-  groups: {
-    type: 'array',
-    items: objectSchema({ n: { type: 'integer' }, mean: NUMBER_SCHEMA }),
-  },
-  s: NUMBER_SCHEMA,
-  n: { type: 'integer' },
-  inputFromPart: STRING_SCHEMA,
-  multiplier: NUMBER_SCHEMA,
-  offset: NUMBER_SCHEMA,
-}, ['type', 'unit', 'decimals']);
-
 const EXAM_DATA_SCHEMA = {
   type: 'array',
   items: objectSchema({ label: STRING_SCHEMA, value: VALUE_SCHEMA, unit: STRING_SCHEMA }, ['label', 'value']),
@@ -79,7 +62,7 @@ const GENERATION_RESPONSE_SCHEMA = objectSchema({
     type: 'array',
     items: objectSchema({
       id: STRING_SCHEMA,
-      type: { type: 'string', enum: ['concept', 'calculation', 'interpretation'] },
+      type: { type: 'string', enum: ['concept', 'interpretation'] },
       topic: STRING_SCHEMA,
       scenario: STRING_SCHEMA,
       prompt: STRING_SCHEMA,
@@ -90,12 +73,10 @@ const GENERATION_RESPONSE_SCHEMA = objectSchema({
           id: STRING_SCHEMA,
           text: STRING_SCHEMA,
           why: STRING_SCHEMA,
-          value: VALUE_SCHEMA,
         }, ['id', 'text', 'why']),
       },
       correctOptionId: STRING_SCHEMA,
       solution: STRING_SCHEMA,
-      calculation: CALCULATION_SCHEMA,
     }, ['id', 'type', 'topic', 'scenario', 'prompt', 'data', 'options', 'correctOptionId', 'solution']),
   },
   longTasks: {
@@ -111,14 +92,10 @@ const GENERATION_RESPONSE_SCHEMA = objectSchema({
           id: STRING_SCHEMA,
           label: STRING_SCHEMA,
           prompt: STRING_SCHEMA,
-          responseType: { type: 'string', enum: ['number', 'text'] },
+          responseType: { type: 'string', enum: ['text'] },
           points: NUMBER_SCHEMA,
           solution: STRING_SCHEMA,
           rubric: RUBRIC_SCHEMA,
-          calculation: CALCULATION_SCHEMA,
-          unit: STRING_SCHEMA,
-          decimals: { type: 'integer' },
-          dependsOn: { type: 'array', items: STRING_SCHEMA },
         }, ['id', 'label', 'prompt', 'responseType', 'points', 'solution', 'rubric']),
       },
     }, ['id', 'topic', 'scenario', 'data', 'subparts']),
@@ -192,18 +169,20 @@ function shuffleOptions(exam, random) {
 
 function buildAuditRequest(exam) {
   return {
-    instruction: `Kontrollera att ingen flervalsfråga är tvetydig och skriv lösningar och separata förklaringar till alla fyra alternativ. Serverns beräknade facit är auktoritativt. Ändra inte frågetext, data, alternativ eller facit. Om något alternativ till en fråga kan försvaras med uppgifterna ska ambiguous vara true; annars false.`,
+    instruction: `Kontrollera att ingen fråga är tvetydig, att ingen fråga kräver att studenten räknar fram ett tal och att facit stämmer med de verifierade fakta. Skriv lösningar och separata förklaringar till alla fyra alternativ. Serverns facit, R-kod, R-utskrift och verifierade fakta är auktoritativa. Ändra inte frågetext, data, alternativ eller facit. Sätt ambiguous till true om något annat alternativ kan försvaras; annars false. Sätt requiresCalculation till true om studenten måste själv räkna ett tal; annars false.`,
     outputShape: {
       crossQuestionLeak: false,
       multipleChoice: [{
         id: 'frågans ID',
         ambiguous: false,
+        requiresCalculation: false,
         ambiguityReason: 'kort motivering',
         solution: 'kort lösning på svenska',
         options: [{ id: 'alternativets ID', why: 'varför alternativet är rätt eller fel' }],
       }],
       longTasks: [{
         id: 'uppgiftens ID',
+        requiresCalculation: false,
         subparts: [{ id: 'delens ID', solution: 'lösning med det angivna serverfacitet' }],
       }],
     },
@@ -212,26 +191,25 @@ function buildAuditRequest(exam) {
       prompt: question.prompt,
       scenario: question.scenario,
       data: question.data,
+      rMaterial: question.rMaterial ?? null,
+      verifiedFacts: question.verifiedFacts ?? null,
       options: question.options.map(option => ({ id: option.id, text: option.text })),
       serverCorrectOptionId: question.correctOptionId,
-      serverCalculatedAnswer: question.calculation
-        ? computeCalculation(question.calculation)
-        : question.options.find(option => option.id === question.correctOptionId)?.text,
-      unit: question.calculation?.unit ?? '',
-      decimals: question.calculation?.decimals ?? null,
+      serverVerifiedAnswer: question.options.find(option => option.id === question.correctOptionId)?.text,
+      requiresCalculation: false,
     })),
     longTasks: exam.longTasks.map(task => ({
       id: task.id,
       scenario: task.scenario,
       data: task.data,
+      rMaterial: task.rMaterial ?? null,
+      verifiedFacts: task.verifiedFacts ?? null,
+      requiresCalculation: false,
       subparts: task.subparts.map(part => ({
         id: part.id,
         prompt: part.prompt,
         responseType: part.responseType,
-        serverCalculatedAnswer: part.responseType === 'number'
-          ? part.answer
-          : part.solution,
-        unit: part.unit ?? '',
+        serverVerifiedAnswer: part.solution,
         rubric: part.rubric.map(criterion => ({
           id: criterion.id,
           description: criterion.description,
@@ -256,10 +234,10 @@ function validateAudit(audit, exam) {
   }
   for (const question of exam.multipleChoice) {
     const review = audit.multipleChoice.find(item => item?.id === question.id);
-    if (!review || review.ambiguous !== false ||
+    if (!review || review.ambiguous !== false || review.requiresCalculation !== false ||
         typeof review.solution !== 'string' || review.solution.trim().length < 10 || review.solution.length > 700 ||
         !Array.isArray(review.options) || review.options.length !== 4) {
-      issues.push(`${question.id}: granskningen saknas eller fann en tvetydighet`);
+      issues.push(`${question.id}: granskningen saknas, fann en tvetydighet eller kräver egen uträkning`);
       continue;
     }
     if (new Set(review.options.map(item => item?.id)).size !== 4 ||
@@ -270,7 +248,8 @@ function validateAudit(audit, exam) {
   }
   for (const task of exam.longTasks) {
     const review = audit.longTasks.find(item => item?.id === task.id);
-    if (!review || !Array.isArray(review.subparts) || review.subparts.length !== task.subparts.length) {
+    if (!review || review.requiresCalculation !== false ||
+        !Array.isArray(review.subparts) || review.subparts.length !== task.subparts.length) {
       issues.push(`${task.id}: granskningen saknar deluppgifter`);
       continue;
     }
@@ -296,8 +275,10 @@ function applyAudit(exam, audit) {
       return {
         ...question,
         solution: review.solution.trim(),
-        options: question.options.map(option => ({
+        correctOptionId: `option-${question.options.findIndex(option => option.id === question.correctOptionId) + 1}`,
+        options: question.options.map((option, index) => ({
           ...option,
+          id: `option-${index + 1}`,
           why: review.options.find(item => item.id === option.id).why.trim(),
         })),
       };
@@ -330,6 +311,7 @@ function makePublicExam(attempt) {
       prompt: question.prompt,
       data: question.data,
       points: 1,
+      ...(question.rMaterial ? { rMaterial: question.rMaterial } : {}),
       options: question.options.map(option => ({ id: option.id, text: option.text })),
     })),
     longTasks: exam.longTasks.map(task => ({
@@ -337,6 +319,7 @@ function makePublicExam(attempt) {
       scenario: task.scenario,
       data: task.data,
       points: 5,
+      ...(task.rMaterial ? { rMaterial: task.rMaterial } : {}),
       subparts: task.subparts.map(part => ({
         id: part.id,
         label: part.label,
@@ -474,6 +457,8 @@ function gradingPrompt(attempt) {
       taskId: task.id,
       scenario: task.scenario,
       data: task.data,
+      rMaterial: task.rMaterial ?? null,
+      verifiedFacts: task.verifiedFacts ?? null,
       partId: part.id,
       prompt: part.prompt,
       verifiedSolution: part.solution,

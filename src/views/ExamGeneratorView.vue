@@ -83,6 +83,7 @@
               <dd>{{ row.value }} {{ row.unit }}</dd>
             </div>
           </dl>
+          <RMaterialBlock :material="currentQuestion.rMaterial" />
           <h3 class="question-prompt">{{ currentQuestion.prompt }}</h3>
           <fieldset class="answer-options">
             <legend>Välj ett svar · 1 poäng</legend>
@@ -112,6 +113,7 @@
               <dd>{{ row.value }} {{ row.unit }}</dd>
             </div>
           </dl>
+          <RMaterialBlock :material="currentQuestion.rMaterial" />
           <div class="subparts">
             <section v-for="part in currentQuestion.subparts" :key="part.id" class="subpart">
               <label class="subpart-prompt" :for="`answer-${currentQuestion.id}-${part.id}`">
@@ -216,6 +218,7 @@
         <h3>Del A · Kryssfrågor</h3>
         <section v-for="(question, index) in savedAttempt.exam.multipleChoice" :key="question.id" class="review-item">
           <h4>{{ index + 1 }}. {{ question.prompt }}</h4>
+          <RMaterialBlock :material="question.rMaterial" />
           <p v-if="resultForChoice(question.id)?.topic" class="topic-label">{{ resultForChoice(question.id)?.topic }}</p>
           <p><strong>Ditt svar:</strong> {{ selectedOptionText(question, resultForChoice(question.id)?.studentAnswer) }}</p>
           <p><strong>Rätt svar:</strong> {{ selectedOptionText(question, resultForChoice(question.id)?.correctOptionId) }}</p>
@@ -234,6 +237,7 @@
         <section v-for="(task, taskIndex) in savedAttempt.exam.longTasks" :key="task.id" class="review-item">
           <h4>{{ taskIndex + 1 }}. {{ resultForTask(task.id)?.topic ?? 'Längre uppgift' }}</h4>
           <p class="scenario">{{ task.scenario }}</p>
+          <RMaterialBlock :material="task.rMaterial" />
           <section v-for="part in task.subparts" :key="part.id" class="review-part">
             <h5>{{ part.label }}) {{ part.prompt }}</h5>
             <p><strong>Ditt svar:</strong> {{ resultForPart(task.id, part.id)?.studentAnswer || 'Ej besvarad' }}</p>
@@ -272,6 +276,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { ExamApiError, generateExam, getExamApiHealth, submitExam as submitExamRequest } from '../services/examApi.js';
+import RMaterialBlock from '../components/RMaterialBlock.vue';
 
 const STORAGE_KEY = 'ny-stat-exam-attempt-v1';
 
@@ -280,13 +285,23 @@ function hasOnlyKeys(value, allowedKeys) {
     Object.keys(value).every(key => allowedKeys.includes(key));
 }
 
+function isRMaterial(material) {
+  if (!hasOnlyKeys(material, ['code', 'output'])) return false;
+  const hasCode = typeof material.code === 'string' && material.code.length > 0 && material.code.length <= 8000;
+  const hasOutput = typeof material.output === 'string' && material.output.length > 0 && material.output.length <= 8000;
+  return (material.code === undefined || hasCode) &&
+    (material.output === undefined || hasOutput) &&
+    (hasCode || hasOutput);
+}
+
 function isPublicExam(exam) {
   if (!exam || !Array.isArray(exam.multipleChoice) || exam.multipleChoice.length !== 15 ||
       !Array.isArray(exam.longTasks) || exam.longTasks.length !== 3 || exam.maxPoints !== 30 ||
       !hasOnlyKeys(exam, ['id', 'createdAt', 'maxPoints', 'multipleChoice', 'longTasks'])) return false;
   const allIds = [];
   for (const question of exam.multipleChoice) {
-    if (!hasOnlyKeys(question, ['id', 'scenario', 'prompt', 'data', 'points', 'options'])) return false;
+    if (!hasOnlyKeys(question, ['id', 'scenario', 'prompt', 'data', 'points', 'options', 'rMaterial']) ||
+        ('rMaterial' in question && !isRMaterial(question.rMaterial))) return false;
     allIds.push(question.id);
     if (!Array.isArray(question.options) || question.options.length !== 4 ||
         question.options.some(option => !hasOnlyKeys(option, ['id', 'text']))) return false;
@@ -294,7 +309,8 @@ function isPublicExam(exam) {
         question.options.some(option => 'why' in option || 'value' in option)) return false;
   }
   for (const task of exam.longTasks) {
-    if (!hasOnlyKeys(task, ['id', 'scenario', 'data', 'points', 'subparts'])) return false;
+    if (!hasOnlyKeys(task, ['id', 'scenario', 'data', 'points', 'subparts', 'rMaterial']) ||
+        ('rMaterial' in task && !isRMaterial(task.rMaterial))) return false;
     allIds.push(task.id);
     if (!Array.isArray(task.subparts) || task.subparts.length < 3 || task.subparts.length > 4 ||
         Math.abs(task.subparts.reduce((sum, part) => sum + part.points, 0) - 5) > 0.001) return false;

@@ -9,6 +9,7 @@ import { chooseBlueprint } from './prompts.js';
 import { createMemoryStore, createPersistentStore } from './store.js';
 import { createExamServer, loadLocalEnvironment } from './server.js';
 import {
+  computeCalculation,
   numericAnswerMatches,
   parseStudentNumber,
   validateGeneratedExam,
@@ -16,10 +17,6 @@ import {
 
 const fixedRandom = () => 0;
 const blueprint = chooseBlueprint(fixedRandom);
-
-function dataRows(values) {
-  return values.map((value, index) => ({ label: `Mätvärde ${index + 1}`, value, unit: 'enheter' }));
-}
 
 function makePart(id, label, prompt, responseType, points, extra = {}) {
   const rubric = extra.rubric ?? [{
@@ -42,88 +39,34 @@ function makePart(id, label, prompt, responseType, points, extra = {}) {
 
 function makeDraft(selectedBlueprint, variant = 'A') {
   const multipleChoice = selectedBlueprint.questionBlueprint.map((item, index) => {
-    const calculation = item.type === 'calculation'
-      ? { type: 'mean', values: [1, 3], unit: 'enheter', decimals: 0 }
-      : undefined;
-    const optionValues = [1, 2, 3, 4];
     return {
       id: item.id,
       type: item.type,
       topic: item.topic,
       scenario: `Fiktiv undersökning ${variant} om ${item.scenario}.`,
       prompt: `${item.action}. ${variant} fråga ${index + 1}: välj det statistiskt riktiga påståendet.`,
-      data: calculation ? dataRows([1, 3]) : [],
-      options: optionValues.map((value, optionIndex) => ({
-        id: `option-${optionIndex + 1}`,
-        text: `Alternativ ${optionIndex + 1}`,
+      data: [],
+      options: [1, 2, 3, 4].map((value, optionIndex) => ({
+        id: item.rTemplateId && value === 1 ? item.correctOptionId : `option-${value}`,
+        text: item.rTemplateId && value === 1 ? item.expectedAnswer : `Alternativ ${value}`,
         why: `Detta alternativ ${optionIndex + 1} har en tydlig statistisk förklaring.`,
-        ...(calculation ? { value } : {}),
       })),
-      correctOptionId: calculation ? 'option-2' : 'option-1',
-      ...(calculation ? { calculation } : {}),
+      correctOptionId: item.correctOptionId ?? 'option-1',
       solution: 'Medelvärdet av ett och tre är två.',
     };
   });
 
-  const longTasks = selectedBlueprint.longTasks.map((item, index) => {
-    if (index === 0) {
-      return {
-        id: item.id,
-        topic: item.topic,
-        scenario: `Fiktiv och påhittad undersökning ${variant}. En studie samlar data för att pröva flera statistiska frågor med tydliga mått.`,
-        data: dataRows([2, 4]),
-        subparts: [
-          makePart('a', 'a', 'Beräkna medelvärdet.', 'number', 1, {
-            unit: 'enheter',
-            calculation: { type: 'mean', values: [2, 4], unit: 'enheter', decimals: 0 },
-          }),
-          makePart('b', 'b', 'Förklara vilken grupp som utgör populationen.', 'text', 2),
-          makePart('c', 'c', 'Motivera vad ett stickprovsmått beskriver.', 'text', 2),
-        ],
-      };
-    }
-    if (index === 1) {
-      return {
-        id: item.id,
-        topic: item.topic,
-        scenario: `Fiktiv och påhittad jämförelse ${variant}. Två grupper mäts och ett senare delresultat bygger uttryckligen på det första.`,
-        data: dataRows([10, 20, 2, 1]),
-        subparts: [
-          makePart('a', 'a', 'Beräkna medelvärdet av 10 och 20.', 'number', 1, {
-            unit: 'enheter',
-            calculation: { type: 'mean', values: [10, 20], unit: 'enheter', decimals: 0 },
-          }),
-          makePart('b', 'b', 'Beräkna två gånger ditt svar i a och lägg till ett.', 'number', 1, {
-            unit: 'enheter',
-            dependsOn: ['a'],
-            calculation: {
-              type: 'linear_transform',
-              inputFromPart: 'a',
-              multiplier: 2,
-              offset: 1,
-              unit: 'enheter',
-              decimals: 0,
-            },
-          }),
-          makePart('c', 'c', 'Förklara vad en jämförelse av spridning visar.', 'text', 3),
-        ],
-      };
-    }
-    return {
-      id: item.id,
-      topic: item.topic,
-      scenario: `Fiktiv och påhittad granskning ${variant}. Sammanfattande mått används för att diskutera en statistisk slutsats.`,
-      data: dataRows([1, 3, 5]),
-      subparts: [
-        makePart('a', 'a', 'Beräkna stickprovsstandardavvikelsen s.', 'number', 1, {
-          unit: 'enheter',
-          calculation: { type: 'sample_sd', values: [1, 3, 5], unit: 'enheter', decimals: 0 },
-        }),
-        makePart('b', 'b', 'Förklara vad de sammanfattande måtten visar.', 'text', 2),
-        makePart('c', 'c', 'Beskriv vad de bara antyder om fördelningens form.', 'text', 2),
-      ],
-    };
-  });
+  const longTasks = selectedBlueprint.longTasks.map(item => ({
+    id: item.id,
+    topic: item.topic,
+    scenario: `Fiktiv studie ${variant} om hur undersökningens resultat kan tolkas i sitt sammanhang. Deltagarna har lämnat uppgifter genom en enkät på arbetsplatsen.`,
+    data: [],
+    subparts: [
+      makePart('a', 'a', 'Vilken grupp undersöks här?', 'text', 1),
+      makePart('b', 'b', 'Förklara vad resultatet betyder.', 'text', 2),
+      makePart('c', 'c', 'Vilken slutsats stöds av resultatet?', 'text', 2),
+    ],
+  }));
   return { multipleChoice, longTasks };
 }
 
@@ -132,6 +75,7 @@ function makeAudit(draft) {
     crossQuestionLeak: false,
     multipleChoice: draft.multipleChoice.map(question => ({
       id: question.id,
+      requiresCalculation: false,
       ambiguous: false,
       ambiguityReason: '',
       solution: 'Serverns kontrollerade beräkning visar vilket alternativ som stämmer.',
@@ -142,6 +86,7 @@ function makeAudit(draft) {
     })),
     longTasks: draft.longTasks.map(task => ({
       id: task.id,
+      requiresCalculation: false,
       subparts: task.subparts.map(part => ({
         id: part.id,
         solution: `En tydlig lösning för del ${part.label} utgår från de givna uppgifterna.`,
@@ -220,13 +165,10 @@ test('exam generation returns 15 plus 3 public questions with no answer key', as
   assert.equal(result.exam.longTasks.length, 3);
   assert.equal(result.exam.maxPoints, 30);
   assert.ok(result.exam.multipleChoice.every(question => question.options.length === 4));
-  assert.equal(result.exam.multipleChoice[0].options[3].id, 'option-1');
-  assert.equal(result.exam.multipleChoice[1].options[0].id, 'option-2');
-  const typeCounts = blueprint.questionBlueprint.reduce((counts, item) => {
-    counts[item.type] = (counts[item.type] ?? 0) + 1;
-    return counts;
-  }, {});
-  assert.deepEqual(typeCounts, { concept: 5, calculation: 5, interpretation: 5 });
+  assert.equal(result.exam.multipleChoice.filter(q => q.rMaterial).length, 3);
+  assert.equal(result.exam.longTasks.filter(q => q.rMaterial).length, 1);
+  assert.ok(result.exam.longTasks.every(q => q.subparts.every(p => p.responseType === 'text')));
+  assert.ok(!JSON.stringify(result.exam).includes('r-correct'));
   assert.ok(result.exam.longTasks.every(task =>
     task.subparts.length >= 3 && task.subparts.length <= 4 &&
     task.subparts.reduce((sum, part) => sum + part.points, 0) === 5));
@@ -238,7 +180,7 @@ test('exam generation returns 15 plus 3 public questions with no answer key', as
     'crossQuestionLeak', 'multipleChoice', 'longTasks',
   ]);
   assert.ok(calls[0].contents.includes('3.34'));
-  assert.ok(calls[1].contents.includes('"serverCalculatedAnswer":2'));
+  assert.ok(calls[1].contents.includes('"serverVerifiedAnswer"'));
   assert.equal(JSON.stringify(result.exam).includes('correctOptionId'), false);
   assert.equal(JSON.stringify(result.exam).includes('rubric'), false);
   assert.equal(JSON.stringify(result.exam).includes('"why"'), false);
@@ -360,23 +302,25 @@ test('numeric answers accept decimals, comma notation, and only the stated round
   assert.equal(parseStudentNumber('2 instruktioner'), null);
 });
 
-test('server-computed sample standard deviation and follow-through answers are authoritative', () => {
-  const exam = validateGeneratedExam(makeDraft(blueprint), blueprint);
-  assert.equal(exam.longTasks[2].subparts[0].answer, 2);
-  assert.equal(exam.longTasks[1].subparts[0].answer, 15);
-  assert.equal(exam.longTasks[1].subparts[1].answer, 31);
-});
-
-test('a calculation question cannot pass validation without structured calculation data', () => {
+test('new exams reject calculations and incorrect R answer keys', () => {
   const draft = makeDraft(blueprint);
-  const index = blueprint.questionBlueprint.findIndex(question => question.type === 'calculation');
-  delete draft.multipleChoice[index].calculation;
-  assert.throws(() => validateGeneratedExam(draft, blueprint), /strukturerad beräkning/u);
+  const question = draft.multipleChoice.find(q => q.correctOptionId === 'r-correct');
+  question.correctOptionId = 'option-2';
+  draft.longTasks[0].subparts[0].responseType = 'number';
+  assert.throws(() => validateGeneratedExam(draft, blueprint), error =>
+    error.issues.some(issue => issue.includes('verifierade facit')) &&
+    error.issues.some(issue => issue.includes('numeriskt svar')));
+  assert.equal(computeCalculation({type: 'sample_sd', values: [1, 3, 5]}), 2);
 });
 
-test('a later numeric part earns follow-through credit after an earlier arithmetic error', async () => {
-  const { service, store } = createService({ replies: [...dynamicReplies(blueprint), gradeFromPrompt] });
-  const generated = await service.generateExam(randomUUID());
+test('a stored legacy attempt still earns numeric follow-through credit', async () => {
+  const { service, store } = createService({ replies: [gradeFromPrompt] });
+  const exam = validateGeneratedExam(makeDraft(blueprint), blueprint);
+  const [first, second] = exam.longTasks[1].subparts;
+  Object.assign(first, {responseType: 'number', answer: 15, unit: '', calculation: {type: 'mean', values: [10, 20], decimals: 0}});
+  Object.assign(second, {responseType: 'number', answer: 31, unit: '', calculation: {type: 'linear_transform', inputFromPart: 'a', multiplier: 2, offset: 1, decimals: 0}});
+  const generated = {attemptId: randomUUID()};
+  await store.createAttempt({id: generated.attemptId, generationKey: randomUUID(), status: 'in_progress', exam}, randomUUID(), {signature: 'legacy', summary: 'Legacy'});
   const answers = submissionAnswers(store.getAttempt(generated.attemptId).exam);
   answers.longTasks['long-02'].a = '16';
   answers.longTasks['long-02'].b = '33';
@@ -384,7 +328,7 @@ test('a later numeric part earns follow-through credit after an earlier arithmet
   const result = await service.submitExam(generated.attemptId, answers);
   const subparts = result.result.longTasks[1].subparts;
   assert.equal(subparts[0].points, 0);
-  assert.equal(subparts[1].points, 1);
+  assert.equal(subparts[1].points, 2);
   assert.equal(subparts[1].followThroughUsed, true);
   assert.match(subparts[1].feedback, /följer korrekt från svaret i föregående del/u);
   assert.equal(result.result.gradedPoints, 29);
@@ -404,8 +348,8 @@ test('invalid AI grading criteria earn no points and can be retried', async () =
 
   const pending = await service.submitExam(generated.attemptId, answers);
   assert.equal(pending.status, 'grading_pending');
-  assert.equal(pending.result.gradedPoints, 19);
-  assert.equal(pending.result.pendingPoints, 11);
+  assert.equal(pending.result.gradedPoints, 15);
+  assert.equal(pending.result.pendingPoints, 15);
   assert.match(pending.result.gradingMessage, /väntar på rättning/u);
 
   const completed = await service.submitExam(generated.attemptId, answers);
@@ -427,8 +371,8 @@ test('AI grading failure preserves objective points and written answers as pendi
   ]);
   assert.equal(pending.status, 'grading_pending');
   assert.deepEqual(duplicate, pending);
-  assert.equal(pending.result.gradedPoints, 19);
-  assert.equal(pending.result.pendingPoints, 11);
+  assert.equal(pending.result.gradedPoints, 15);
+  assert.equal(pending.result.pendingPoints, 15);
   assert.equal(pending.result.longTasks[0].subparts[1].points, null);
   assert.equal(calls.length, 3);
   assert.ok(calls[2].config.systemInstruction.includes('opålitligt svarsinnehåll'));
