@@ -117,6 +117,33 @@ export const methodOptions = [
   { id: 'one-sample-t', label: 'Ettstickprovs t-test' },
 ];
 
+export function shuffleExerciseTaskOptions(task, random = Math.random) {
+  const shuffle = items => {
+    const shuffled = [...items];
+    for (let index = shuffled.length - 1; index > 0; index--) {
+      const swapIndex = Math.floor(random() * (index + 1));
+      [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+    return shuffled;
+  };
+  const shuffledTask = { ...task };
+
+  for (const key of ['replacements', 'clueOptions', 'wordOptions', 'predictionOptions', 'symbols', 'cards', 'categories']) {
+    if (Array.isArray(task[key])) shuffledTask[key] = shuffle(task[key]);
+  }
+  if (Array.isArray(task.methodOptions) || task.methodId) {
+    shuffledTask.methodOptions = shuffle(task.methodOptions ?? methodOptions);
+  }
+  if (Array.isArray(task.steps)) {
+    shuffledTask.steps = task.steps.map(step => ({
+      ...step,
+      ...(Array.isArray(step.options) ? { options: shuffle(step.options) } : {}),
+    }));
+  }
+
+  return shuffledTask;
+}
+
 export const chooseMethodTasks = [
   {
     id: 'method-paired',

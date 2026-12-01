@@ -9,6 +9,7 @@ import {
   interpretResultTasks,
   methodOptions,
   predictionTasks,
+  shuffleExerciseTaskOptions,
   sortGroupTasks,
   stepCalculationTasks,
 } from '../src/data/extraExercises.js';
@@ -85,6 +86,35 @@ test('error-spotting and method-choice tasks have one unambiguous correct answer
     assert.ok(task.methodOptions.some(method => method.id === task.methodId));
     assert.equal(task.clueOptions.filter(clue => clue.correct).length, 1);
   }
+});
+
+test('extra exercise answer choices are shuffled per round without changing their answers', () => {
+  const task = {
+    ...findErrorTasks[0],
+    methodId: methodOptions[0].id,
+    clueOptions: [{ id: 'right', correct: true }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    wordOptions: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    wordAnswer: 'right',
+    predictionOptions: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    predictionAnswer: 'right',
+    symbols: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    cards: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    categories: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    steps: [{ options: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }], answerId: 'right' }],
+  };
+  const shuffled = shuffleExerciseTaskOptions(task, () => 0);
+
+  for (const key of ['replacements', 'methodOptions', 'clueOptions', 'wordOptions', 'predictionOptions', 'symbols', 'cards', 'categories']) {
+    const originalOptions = task[key] ?? (key === 'methodOptions' ? methodOptions : undefined);
+    if (!originalOptions) continue;
+    assert.notEqual(shuffled[key], originalOptions, key);
+    assert.deepEqual(new Set(shuffled[key].map(option => option.id)), new Set(originalOptions.map(option => option.id)), key);
+  }
+  assert.equal(shuffled.replacements.find(option => option.correct).id, task.replacements.find(option => option.correct).id);
+  assert.ok(shuffled.replacements.findIndex(option => option.correct) > 0);
+  assert.equal(shuffled.methodOptions.findIndex(option => option.id === task.methodId), 5);
+  assert.equal(shuffled.steps[0].options.findIndex(option => option.id === shuffled.steps[0].answerId), 2);
+  assert.equal(task.replacements[0].id, findErrorTasks[0].replacements[0].id);
 });
 
 test('all visible answer choices are distinct and have one matching answer', () => {

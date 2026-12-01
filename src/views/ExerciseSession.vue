@@ -47,6 +47,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
+import { shuffleExerciseTaskOptions } from '../data/extraExercises.js';
 
 const props = defineProps({
   title: { type: String, required: true },
@@ -70,8 +71,12 @@ function shuffle(items) {
   return ordered;
 }
 
-const questions = ref(shuffle(props.tasks));
-const currentRoundTasks = ref([...props.tasks]);
+function prepareRoundTasks(tasks) {
+  return tasks.map(task => shuffleExerciseTaskOptions(task));
+}
+
+const currentRoundTasks = ref(prepareRoundTasks(props.tasks));
+const questions = ref(shuffle(currentRoundTasks.value));
 const currentIndex = ref(0);
 const hasSubmitted = ref(false);
 const answerCorrect = ref(false);
@@ -116,7 +121,7 @@ function nextQuestion() {
 }
 
 function startOver() {
-  currentRoundTasks.value = [...props.tasks];
+  currentRoundTasks.value = prepareRoundTasks(props.tasks);
   questions.value = shuffle(currentRoundTasks.value);
   currentIndex.value = 0;
   hasSubmitted.value = false;
@@ -130,8 +135,8 @@ function startOver() {
 function retryMissed() {
   const missedTasks = currentRoundTasks.value.filter(task => firstTryWrongIds.value.includes(task.id));
   if (!missedTasks.length) return;
-  currentRoundTasks.value = missedTasks;
-  questions.value = shuffle(missedTasks);
+  currentRoundTasks.value = prepareRoundTasks(missedTasks);
+  questions.value = shuffle(currentRoundTasks.value);
   currentIndex.value = 0;
   hasSubmitted.value = false;
   answerCorrect.value = false;
