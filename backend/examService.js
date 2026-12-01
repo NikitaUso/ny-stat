@@ -1,3 +1,4 @@
+import { reserveExam } from './reserveExam.js';
 import { randomUUID } from 'node:crypto';
 import {
   chooseBlueprint,
@@ -146,6 +147,11 @@ function withTimeout(promise, milliseconds, operation) {
   return Promise.race([promise, timed]).finally(() => clearTimeout(timeout));
 }
 
+function isTemporaryFailure(error) {
+  return error?.name === 'AbortError' || error?.code === 'GEMINI_TIMEOUT' ||
+    [408, 429, 500, 502, 503, 504].includes(error?.providerStatus);
+}
+
 function displayNumber(value, decimals) {
   return roundTo(value, decimals).toLocaleString('sv-SE', {
     minimumFractionDigits: decimals,
@@ -169,11 +175,12 @@ function shuffleOptions(exam, random) {
 
 function buildAuditRequest(exam) {
   return {
-    instruction: `Kontrollera att ingen fråga är tvetydig, att ingen fråga kräver att studenten räknar fram ett tal och att facit stämmer med de verifierade fakta. Skriv lösningar och separata förklaringar till alla fyra alternativ. Serverns facit, R-kod, R-utskrift och verifierade fakta är auktoritativa. Ändra inte frågetext, data, alternativ eller facit. Sätt ambiguous till true om något annat alternativ kan försvaras; annars false. Sätt requiresCalculation till true om studenten måste själv räkna ett tal; annars false.`,
+    instruction: `Kontrollera att ingen fråga är tvetydig, att ingen fråga kräver att studenten räknar fram ett tal och att facit stämmer med de verifierade fakta. Skriv lösningar och separata förklaringar till alla fyra alternativ. R-kod, R-utskrift och verifierade fakta från serverns mallar är auktoritativa. Det föreslagna facitalternativet ska prövas självständigt. Kontrollräkna facit oberoende av förslaget. Sätt answerKeyCorrect till false om det valda alternativet är fel. Kontrollera för varje fritextdel att kriterierna stämmer med underlaget, frågans krav och lösningen samt medger delpoäng där det är motiverat. Sätt rubricCorrect till false vid fel. Ändra inte frågetext, data, alternativ eller facit. Sätt ambiguous till true om något annat alternativ kan försvaras; annars false. Sätt requiresCalculation till true om studenten måste själv räkna ett tal; annars false.`,
     outputShape: {
       crossQuestionLeak: false,
       multipleChoice: [{
         id: 'frågans ID',
+        answerKeyCorrect: true,
         ambiguous: false,
         requiresCalculation: false,
         ambiguityReason: 'kort motivering',
@@ -183,7 +190,7 @@ function buildAuditRequest(exam) {
       longTasks: [{
         id: 'uppgiftens ID',
         requiresCalculation: false,
-        subparts: [{ id: 'delens ID', solution: 'lösning med det angivna serverfacitet' }],
+        subparts: [{ id: 'delens ID', rubricCorrect: true, solution: 'lösning med det angivna serverfacitet' }],
       }],
     },
     multipleChoice: exam.multipleChoice.map(question => ({
@@ -224,17 +231,19 @@ function buildAuditRequest(exam) {
 function validateAudit(audit, exam) {
   const issues = [];
   if (!audit || typeof audit !== 'object' ||
-      audit.crossQuestionLeak !== false ||
+      typeof audit.crossQuestionLeak !== 'boolean' ||
       !Array.isArray(audit.multipleChoice) || !Array.isArray(audit.longTasks)) {
     throw new ExamValidationError(['granskningssvaret har fel JSON-form']);
   }
+  if (audit.crossQuestionLeak) throw new ExamValidationError(['en studentsynlig fråga avslöjar svaret på en annan']);
   if (audit.multipleChoice.length !== exam.multipleChoice.length ||
       audit.longTasks.length !== exam.longTasks.length) {
     throw new ExamValidationError(['granskningssvaret saknar frågor eller uppgifter']);
   }
   for (const question of exam.multipleChoice) {
     const review = audit.multipleChoice.find(item => item?.id === question.id);
-    if (!review || review.ambiguous !== false || review.requiresCalculation !== false ||
+    if (review?.answerKeyCorrect === false) issues.push(`${question.id}: facitalternativet är fel`);
+    if (!review || review.answerKeyCorrect !== true || review.ambiguous !== false || review.requiresCalculation !== false ||
         typeof review.solution !== 'string' || review.solution.trim().length < 10 || review.solution.length > 700 ||
         !Array.isArray(review.options) || review.options.length !== 4) {
       issues.push(`${question.id}: granskningen saknas, fann en tvetydighet eller kräver egen uträkning`);
@@ -255,6 +264,7 @@ function validateAudit(audit, exam) {
     }
     for (const part of task.subparts) {
       const reviewedPart = review.subparts.find(item => item?.id === part.id);
+      if (reviewedPart?.rubricCorrect !== true) issues.push(`${task.id}/${part.id}: bedömningskriterierna behöver korrigeras`);
       if (!reviewedPart || typeof reviewedPart.solution !== 'string' ||
           reviewedPart.solution.trim().length < 8 || reviewedPart.solution.length > 800) {
         issues.push(`${task.id}/${part.id}: lösningsförklaring saknas`);
@@ -471,13 +481,14 @@ function gradingPrompt(attempt) {
       studentAnswer: attempt.answers.longTasks[task.id][part.id] ?? '',
     })));
   return {
-    instruction: 'Bedöm endast dessa svar mot bifogade kriterier. Följdfel: om ett kriterium uttryckligen gäller fortsatt metod, ge dess poäng när studenten konsekvent använder sitt tidigare svar trots att det var fel. Beräkna inga poäng; ange bara vilka befintliga kriterie-ID:n som uppfylls.',
+    instruction: 'Bedöm varje del separat mot dess kriterier. För varje tilldelat kriterium ska evidence innehålla ett ordagrant citat från just denna dels studentAnswer, med samma criterionId. Förklara i reasoning hur citatet uppfyller kriteriet. När inga kriterier uppfylls, returnera tomma listor för matchedCriterionIds och evidence. Godta statistiskt likvärdiga formuleringar. Enbart nyckelord räcker inte om eleven motsäger innebörden. Ange kort vad som saknas för delpoäng. Följdfel: om ett kriterium uttryckligen gäller fortsatt metod, ge dess poäng när studenten konsekvent använder sitt tidigare svar trots att det var fel. Beräkna inga poäng; ange bara vilka befintliga kriterie-ID:n som uppfylls.',
     answers: pending,
     outputShape: {
       grades: [{
         taskId: 'string',
         partId: 'string',
         matchedCriterionIds: ['criterion-id'],
+        evidence: [{ criterionId: 'criterion-id', quote: 'ordagrant utdrag ur studentAnswer' }],
         feedback: 'kort återkoppling på svenska',
         reasoning: 'kort förklaring av vad som gav poäng och vad som saknades',
       }],
@@ -504,6 +515,14 @@ function validateGrades(raw, pendingParts) {
     if (new Set(grade.matchedCriterionIds).size !== grade.matchedCriterionIds.length ||
         grade.matchedCriterionIds.some(id => !accepted.has(id))) {
       throw new ExamServiceError('INVALID_GRADE_RESPONSE', 'Gemini returnerade okända bedömningskriterier. Svaren har sparats och kan rättas igen.', 502);
+    }
+    const quotes = grade.evidence;
+    const matched = new Set(grade.matchedCriterionIds);
+    if (!Array.isArray(quotes) || quotes.length !== matched.size ||
+        new Set(quotes.map(item => item?.criterionId)).size !== matched.size ||
+        quotes.some(item => !matched.has(item?.criterionId) || typeof item.quote !== 'string' ||
+          !item.quote.trim() || !part.studentAnswer.includes(item.quote))) {
+      throw new ExamServiceError('INVALID_GRADE_RESPONSE', 'Rättningen saknade stöd i det inlämnade svaret.', 502);
     }
     grades.set(key, grade);
   }
@@ -577,11 +596,13 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
           503: 'Gemini är tillfälligt överbelastat eller otillgängligt. Försök igen om en stund.',
           504: 'Gemini svarade inte i tid. Försök igen om en stund.',
         };
-        throw new ExamServiceError(
+        const serviceError = new ExamServiceError(
           'GEMINI_API_ERROR',
           messages[error.status] ?? `Gemini returnerade HTTP ${error.status}. Försök igen senare.`,
           502,
         );
+        serviceError.providerStatus = error.status;
+        throw serviceError;
       }
       throw error;
     }
@@ -605,6 +626,24 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
       ...selected,
       previousSummaries: previousLayouts.map(item => item.summary),
     };
+    async function saveExam(exam, layout) {
+      const attempt = {
+        id: randomUUID(),
+        createdAt: new Date().toISOString(),
+        generationKey: idempotencyKey,
+        status: 'in_progress',
+        blueprintSummary: layout.summary,
+        exam,
+        answers: null,
+        result: null,
+      };
+      await store.createAttempt(attempt, idempotencyKey, {
+        signature: layout.signature,
+        summary: layout.summary,
+        createdAt: attempt.createdAt,
+      });
+      return { attemptId: attempt.id, exam: makePublicExam(attempt) };
+    }
     let validationIssues = [];
     for (let attemptNumber = 0; attemptNumber < GENERATION_ATTEMPTS; attemptNumber++) {
       let draft;
@@ -617,6 +656,7 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
           GENERATION_RESPONSE_SCHEMA,
         );
       } catch (error) {
+        if (isTemporaryFailure(error)) break;
         if (error instanceof ExamServiceError &&
             ['EMPTY_MODEL_RESPONSE', 'INVALID_MODEL_JSON'].includes(error.code)) {
           validationIssues = [error.message];
@@ -640,7 +680,7 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
         audit = await askGemini(
           {
             instruction: auditRequest.instruction,
-            crossQuestionLeakCheck: 'Kontrollera hela tentan som en student ser den före inlämning. Ingen fråga, kategori, rubrik, scenario, senare fråga eller senare deluppgift får avslöja svaret på en annan fråga. Sätt crossQuestionLeak till true om något läcker ett svar, annars false.',
+            crossQuestionLeakCheck: 'Kontrollera hela tentan som en student ser den före inlämning. Facit, verifiedFacts, kriterier och lösningar är privata och ingår inte i läckagekontrollen. Att två frågor testar samma begrepp är tillåtet. Ingen fråga, kategori, rubrik, scenario, senare fråga eller senare deluppgift får avslöja svaret på en annan fråga. Sätt crossQuestionLeak till true om något läcker ett svar, annars false.',
             outputShape: auditRequest.outputShape,
             multipleChoice: auditRequest.multipleChoice,
             longTasks: auditRequest.longTasks,
@@ -651,6 +691,7 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
           schemaFromExample(auditRequest.outputShape),
         );
       } catch (error) {
+        if (isTemporaryFailure(error)) break;
         if (error instanceof ExamServiceError &&
             ['EMPTY_MODEL_RESPONSE', 'INVALID_MODEL_JSON'].includes(error.code)) {
           validationIssues = [error.message];
@@ -661,36 +702,20 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
       try {
         const reviewed = validateAudit(audit, randomized);
         const exam = applyAudit(randomized, reviewed);
-        const attempt = {
-          id: randomUUID(),
-          createdAt: new Date().toISOString(),
-          generationKey: idempotencyKey,
-          status: 'in_progress',
-          blueprintSummary: blueprint.summary,
-          exam,
-          answers: null,
-          result: null,
-        };
-        await store.createAttempt(attempt, idempotencyKey, {
-          signature: blueprint.signature,
-          summary: blueprint.summary,
-          createdAt: attempt.createdAt,
-        });
-        return { attemptId: attempt.id, exam: makePublicExam(attempt) };
+        return saveExam(exam, blueprint);
       } catch (error) {
         if (!(error instanceof ExamValidationError)) throw error;
         validationIssues = error.issues;
       }
     }
-    const validationSummary = validationIssues
-      .slice(0, 5)
-      .map(issue => String(issue).replace(/\s+/gu, ' ').slice(0, 120))
-      .join(' | ');
-    throw new ExamServiceError(
-      'EXAM_GENERATION_FAILED',
-      `Gemini kunde inte skapa en giltig tenta efter två försök. Försök senare.${validationSummary ? ` Kontrollpunkter: ${validationSummary}` : ''}`,
-      502,
-    );
+    const backup = shuffleOptions(reserveExam(random), random);
+    // Option identifiers visible to the client must not encode the answer.
+    for (const question of backup.multipleChoice) {
+      const correct = question.options.find(option => option.id === question.correctOptionId);
+      question.options.forEach((option, i) => { option.id = `option-${i + 1}`; });
+      question.correctOptionId = correct.id;
+    }
+    return saveExam(backup, { signature: 'reserve-v1', summary: 'Reservtenta med fast facit och R-material.' });
   }
 
   async function generateExam(idempotencyKey) {
@@ -733,7 +758,7 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
       .filter(part => part.responseType === 'text')
       .filter(part => !attempt.result.longTasks.find(item => item.id === task.id)
         ?.subparts.find(item => item.id === part.id && item.status === 'graded'))
-      .map(part => ({ taskId: task.id, partId: part.id, rubric: part.rubric })));
+      .map(part => ({ taskId: task.id, partId: part.id, rubric: part.rubric, studentAnswer: attempt.answers.longTasks[task.id][part.id] })));
     if (!pendingParts.length) {
       attempt.status = 'submitted';
       attempt.result.status = 'submitted';
@@ -749,25 +774,46 @@ export function createExamService({ ai, store, model, apiKeyConfigured, random =
     }
 
     const prompt = gradingPrompt(attempt);
-    let grades;
-    try {
-      const rawGrades = await askGemini(
-        prompt,
-        GRADING_SYSTEM_INSTRUCTION,
-        3000,
-        0.1,
-        schemaFromExample(prompt.outputShape),
+    async function assess(answers, parts) {
+      const raw = await askGemini(
+        { ...prompt, answers }, GRADING_SYSTEM_INSTRUCTION,
+        8192, 0, schemaFromExample(prompt.outputShape),
       );
-      grades = validateGrades(rawGrades, pendingParts);
-    } catch (error) {
-      attempt.status = 'grading_pending';
-      attempt.result.status = 'grading_pending';
-      attempt.result.gradingMessage = 'Fritextsvaren väntar på rättning. Dina svar och redan rättade delar är sparade.';
-      await store.saveAttempt(attempt);
-      console.error('Gemini-rättning kunde inte slutföras:', error instanceof Error ? error.name : 'okänt fel');
-      return { result: publicResult(attempt), status: 'grading_pending' };
+      return validateGrades(raw, parts);
     }
-    applyGrades(attempt, grades);
+
+    let failure;
+    try {
+      applyGrades(attempt, await assess(prompt.answers, pendingParts));
+    } catch (error) {
+      failure = error;
+      const invalid = ['INVALID_GRADE_RESPONSE', 'INVALID_MODEL_JSON', 'EMPTY_MODEL_RESPONSE'].includes(error?.code);
+      if (invalid) {
+        // A malformed bulk reply must not block unrelated tasks.
+        const groups = attempt.exam.longTasks.map(task => ({
+          answers: prompt.answers.filter(item => item.taskId === task.id),
+          parts: pendingParts.filter(item => item.taskId === task.id),
+        })).filter(group => group.parts.length);
+        const settled = await Promise.allSettled(groups.map(group => assess(group.answers, group.parts)));
+        for (const outcome of settled) {
+          if (outcome.status === 'fulfilled') applyGrades(attempt, outcome.value);
+          else failure = outcome.reason;
+        }
+      } else if (isTemporaryFailure(error) && error.providerStatus !== 429) {
+        try {
+          applyGrades(attempt, await assess(prompt.answers, pendingParts));
+        } catch (retryError) {
+          failure = retryError;
+        }
+      }
+    }
+    if (attempt.result.pendingPoints > 0) {
+      const reason = failure instanceof ExamServiceError ? failure.message : 'Rättningen kunde inte slutföras.';
+      attempt.result.gradingMessage = `Fritextsvar väntar på rättning. ${reason} Redan rättade delar är sparade.`;
+      attempt.status = 'grading_pending';
+      await store.saveAttempt(attempt);
+      return { result: publicResult(attempt), status: attempt.status };
+    }
     attempt.status = attempt.result.status;
     delete attempt.result.gradingMessage;
     await store.saveAttempt(attempt);

@@ -77,6 +77,7 @@ function makeAudit(draft) {
       id: question.id,
       requiresCalculation: false,
       ambiguous: false,
+      answerKeyCorrect: true,
       ambiguityReason: '',
       solution: 'Serverns kontrollerade beräkning visar vilket alternativ som stämmer.',
       options: question.options.map(option => ({
@@ -89,6 +90,7 @@ function makeAudit(draft) {
       requiresCalculation: false,
       subparts: task.subparts.map(part => ({
         id: part.id,
+        rubricCorrect: true,
         solution: `En tydlig lösning för del ${part.label} utgår från de givna uppgifterna.`,
       })),
     })),
@@ -150,6 +152,7 @@ function gradeFromPrompt(request) {
       taskId: part.taskId,
       partId: part.partId,
       matchedCriterionIds: part.rubric.map(criterion => criterion.id),
+      evidence: part.rubric.map(criterion => ({ criterionId: criterion.id, quote: part.studentAnswer })),
       feedback: 'Du visar det efterfrågade resonemanget.',
       reasoning: 'Kriteriet stöds av den statistiska motiveringen.',
     })),
@@ -275,21 +278,28 @@ test('a cross-question answer leak found by the audit is replaced before deliver
   assert.ok(calls[2].contents.includes('underkändes av serverkontrollen'));
 });
 
-test('generation failure reports concise validation checks after its retry limit', async () => {
-  const { service, calls } = createService({
-    replies: [
-      { multipleChoice: [], longTasks: [] },
-      { multipleChoice: [], longTasks: [] },
-    ],
-  });
-  await assert.rejects(service.generateExam(randomUUID()), error => {
-    assert.equal(error.code, 'EXAM_GENERATION_FAILED');
-    assert.match(error.message, /exakt 15 kryssfrågor/u);
-    assert.match(error.message, /exakt 3 längre uppgifter/u);
-    assert.ok(error.message.length < 1000);
-    return true;
-  });
-  assert.equal(calls.length, 2);
+test('reserve exam can be taken and graded on the first submission', async () => {
+  function partial(request) {
+    const reply = gradeFromPrompt(request);
+    for (const grade of reply.grades) {
+      grade.matchedCriterionIds = grade.matchedCriterionIds.slice(0, 1);
+      grade.evidence = grade.evidence.slice(0, 1);
+    }
+    return reply;
+  }
+  const { service, store } = createService({ replies: [{}, {}, partial] });
+  const result = await service.generateExam(randomUUID());
+  const exam = store.getAttempt(result.attemptId).exam;
+  assert.equal(exam.multipleChoice.length, 15);
+  assert.equal(exam.longTasks.length, 3);
+  assert.ok(exam.multipleChoice.every(q => q.options.find(o => o.id === q.correctOptionId)));
+  const answers = submissionAnswers(exam);
+  answers.multipleChoice[exam.multipleChoice[0].id] = '';
+  answers.longTasks['long-01'].a = '';
+  const graded = await service.submitExam(result.attemptId, answers);
+  assert.equal(graded.status, 'submitted');
+  assert.equal(graded.result.pendingPoints, 0);
+  assert.equal(graded.result.gradedPoints, 14 + 8);
 });
 
 test('numeric answers accept decimals, comma notation, and only the stated rounding', () => {
@@ -341,26 +351,26 @@ test('invalid AI grading criteria earn no points and can be retried', async () =
     return grade;
   };
   const { service, store, calls } = createService({
-    replies: [...dynamicReplies(blueprint), invalidGrade, gradeFromPrompt],
+    replies: [...dynamicReplies(blueprint), invalidGrade, gradeFromPrompt, invalidGrade, gradeFromPrompt, gradeFromPrompt],
   });
   const generated = await service.generateExam(randomUUID());
   const answers = submissionAnswers(store.getAttempt(generated.attemptId).exam);
 
   const pending = await service.submitExam(generated.attemptId, answers);
   assert.equal(pending.status, 'grading_pending');
-  assert.equal(pending.result.gradedPoints, 15);
-  assert.equal(pending.result.pendingPoints, 15);
+  assert.equal(pending.result.gradedPoints, 25);
+  assert.equal(pending.result.pendingPoints, 5);
   assert.match(pending.result.gradingMessage, /väntar på rättning/u);
 
   const completed = await service.submitExam(generated.attemptId, answers);
   assert.equal(completed.status, 'submitted');
   assert.equal(completed.result.gradedPoints, 30);
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 7);
 });
 
 test('AI grading failure preserves objective points and written answers as pending', async () => {
   const draft = makeDraft(blueprint);
-  const replies = [draft, makeAudit(draft), new DOMException('The operation was aborted.', 'AbortError'), gradeFromPrompt];
+  const replies = [draft, makeAudit(draft), Object.assign(new Error(), { name: 'ApiError', status: 429 }), gradeFromPrompt];
   const { service, store, calls } = createService({ replies });
   const generated = await service.generateExam(randomUUID());
   const answers = submissionAnswers(store.getAttempt(generated.attemptId).exam);
@@ -426,19 +436,24 @@ test('Gemini access errors return safe configuration guidance without provider d
   });
 });
 
-test('temporary Gemini outages do not incorrectly blame the key or model', async () => {
-  const providerError = Object.assign(new Error('Sensitive provider payload'), {
-    name: 'ApiError',
-    status: 503,
-  });
-  const { service } = createService({ replies: [providerError] });
+test('temporary Gemini outage delivers the reserve exam with a saved key', async () => {
+  const err = Object.assign(new Error(), { name: 'ApiError', status: 503 });
+  const { service, store } = createService({ replies: [err] });
+  const { attemptId, exam } = await service.generateExam(randomUUID());
+  assert.equal(exam.maxPoints, 30);
+  assert.equal(store.getAttempt(attemptId).exam.multipleChoice[0].options.length, 4);
+});
 
-  await assert.rejects(service.generateExam(randomUUID()), error => {
-    assert.equal(error.code, 'GEMINI_API_ERROR');
-    assert.match(error.message, /tillfälligt överbelastat eller otillgängligt/u);
-    assert.doesNotMatch(error.message, /API-nyckel|GEMINI_MODEL|Sensitive provider payload/u);
-    return true;
-  });
+test('one submission recovers from malformed bulk grading', async () => {
+  const { service, store } = createService({ replies: [
+    ...dynamicReplies(blueprint), {}, gradeFromPrompt, gradeFromPrompt, gradeFromPrompt,
+  ] });
+  const { attemptId } = await service.generateExam(randomUUID());
+  const answers = submissionAnswers(store.getAttempt(attemptId).exam);
+  const completed = await service.submitExam(attemptId, answers);
+  assert.equal(completed.status, 'submitted');
+  assert.equal(completed.result.gradedPoints, 30);
+  assert.deepEqual(completed, await service.submitExam(attemptId, answers));
 });
 
 test('local .env Gemini settings override inherited shell values', async t => {
@@ -489,4 +504,21 @@ test('persistent storage keeps the validated attempt and recent layout across re
   assert.equal(restartedStore.getAttempt(attempt.id).exam.multipleChoice.length, 15);
   assert.equal(restartedStore.getAttemptForGenerationKey(generationKey).id, attempt.id);
   assert.equal(restartedStore.getRecentLayouts()[0].signature, 'saved-layout');
+});
+
+test('invented evidence cannot award points', async () => {
+  function unsupported(request) {
+    const reply = gradeFromPrompt(request);
+    reply.grades[0].evidence[0].quote = 'Ett påstående som eleven aldrig skrev';
+    return reply;
+  }
+  const { service, store } = createService({ replies: [
+    ...dynamicReplies(blueprint), unsupported, unsupported, gradeFromPrompt, gradeFromPrompt,
+  ] });
+  const { attemptId } = await service.generateExam(randomUUID());
+  const answers = submissionAnswers(store.getAttempt(attemptId).exam);
+  const graded = await service.submitExam(attemptId, answers);
+  assert.equal(graded.status, 'grading_pending');
+  assert.equal(graded.result.pendingPoints, 5);
+  assert.equal(graded.result.gradedPoints, 25);
 });
