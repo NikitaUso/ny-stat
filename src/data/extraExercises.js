@@ -2,6 +2,7 @@ export const exerciseModes = [
   { id: 'find-error', title: 'Hitta felet', description: 'Upptäck vanliga feltolkningar av statistiska resultat.' },
   { id: 'choose-method', title: 'Välj metod', description: 'Välj analysmetod och hitta den avgörande ledtråden.' },
   { id: 'interpret-result', title: 'Tolka resultat', description: 'Läs av resultat och formulera en kort slutsats.' },
+  { id: 'interpret-r-output', title: 'Tolka R-utskrifter', description: 'Dra slutsatser enbart från färdiga R-utskrifter.' },
   { id: 'build-formula', title: 'Bygg formeln', description: 'Placera symboler i rätt delar av en statistisk formel.' },
   { id: 'step-calculation', title: 'Räkna stegvis', description: 'Lös en beräkning ett delsteg i taget.' },
   { id: 'click-chart', title: 'Klicka i diagrammet', description: 'Hitta rätt del av ett diagram genom att klicka.' },
@@ -128,7 +129,7 @@ export function shuffleExerciseTaskOptions(task, random = Math.random) {
   };
   const shuffledTask = { ...task };
 
-  for (const key of ['replacements', 'clueOptions', 'wordOptions', 'predictionOptions', 'symbols', 'cards', 'categories']) {
+  for (const key of ['replacements', 'clueOptions', 'wordOptions', 'predictionOptions', 'options', 'symbols', 'cards', 'categories']) {
     if (Array.isArray(task[key])) shuffledTask[key] = shuffle(task[key]);
   }
   if (Array.isArray(task.methodOptions) || task.methodId) {
@@ -291,6 +292,129 @@ export const interpretResultTasks = [
     wordOptions: [{ id: 'decrease', label: 'minskar' }, { id: 'increase', label: 'ökar' }, { id: 'none', label: 'inte förändras' }],
     wordAnswer: 'decrease',
     explanation: 'Lutningen är −0,8. När X ökar med en enhet minskar modellens förväntade Y med 0,8 poäng.',
+  },
+];
+
+const rentRegressionOutput = `Call:
+lm(formula = hyra_kr ~ avstand_km, data = lagenheter)
+
+Residuals:
+    Min      1Q  Median      3Q     Max
+-4200.0 -1100.0     0.0  1050.0  3900.0
+
+Coefficients:
+             Estimate Std. Error t value Pr(>|t|)
+(Intercept)  12400.0      520.0   23.85  < 2e-16
+avstand_km    -145.0       20.0   -7.25  2.2e-09
+
+Residual standard error: 1800 on 48 degrees of freedom
+Multiple R-squared:  0.52,    Adjusted R-squared:  0.51
+F-statistic: 52.56 on 1 and 48 DF,  p-value: 2.2e-09`;
+
+export const rOutputTasks = [
+  {
+    id: 'r-output-paired-t',
+    prompt: 'I en fiktiv studie mättes samma personers stress före och efter en kurs. En högre poäng betyder mer stress. Vad stöder utskriften?',
+    output: `Paired t-test
+
+data:  stress_efter and stress_fore
+t = -2.65, df = 19, p-value = 0.0157
+alternative hypothesis: true mean difference is not equal to 0
+95 percent confidence interval:
+ -2.3 -0.3
+sample estimates:
+mean difference
+           -1.3`,
+    options: [
+      { id: 'decrease', label: 'Den genomsnittliga stresspoängen var lägre efter kursen; utskriften visar inte att kursen orsakade minskningen.' },
+      { id: 'increase', label: 'Den genomsnittliga stresspoängen var högre efter kursen eftersom t-värdet är negativt.' },
+      { id: 'causal', label: 'Kursen orsakade minskad stress hos varje deltagare.' },
+      { id: 'null-probability', label: 'Nollhypotesen har 1,57 % sannolikhet att vara sann.' },
+    ],
+    answerId: 'decrease',
+    explanation: 'Medelskillnaden efter minus före är −1,3 och intervallet ligger under noll. Det stöder en lägre genomsnittlig stresspoäng efter kursen, men ett test visar inte i sig att kursen orsakade förändringen.',
+  },
+  {
+    id: 'r-output-welch-t',
+    prompt: 'En fiktiv studie jämför restid i minuter mellan två grupper av olika personer. Vid α = 0,05, vilken slutsats stöds?',
+    output: `Welch Two Sample t-test
+
+data:  restid_min by satt
+t = 1.80, df = 38.2, p-value = 0.079
+alternative hypothesis: true difference in means between group Buss and group Cykel is not equal to 0
+95 percent confidence interval:
+ -0.3  5.2
+sample estimates:
+mean in group Buss mean in group Cykel
+             31.4              28.9`,
+    options: [
+      { id: 'do-not-reject', label: 'Vi förkastar inte hypotesen om lika populationsmedelvärden; det bevisar inte att medelvärdena är lika.' },
+      { id: 'reject', label: 'Vi förkastar hypotesen om lika populationsmedelvärden eftersom p-värdet är större än 0,05.' },
+      { id: 'equal', label: 'Gruppernas populationsmedelvärden är bevisat lika.' },
+      { id: 'buss-certain', label: 'Buss ger längre restid för varje person eftersom stickprovsmedelvärdet är större.' },
+    ],
+    answerId: 'do-not-reject',
+    explanation: 'p = 0,079 är större än 0,05 och intervallet innehåller noll. Vi förkastar därför inte nollhypotesen, men resultatet bevisar inte att gruppernas populationsmedelvärden är lika.',
+  },
+  {
+    id: 'r-output-chi-square',
+    prompt: 'En fiktiv studie undersöker om studieform och resultatkategori hänger ihop. Vad säger chi-två-utskriften?',
+    output: `             resultat
+studieform    Godkänd Underkänd
+  Distans          26        14
+  På plats         19        31
+
+Pearson's Chi-squared test
+
+data:  tabell
+X-squared = 6.48, df = 1, p-value = 0.0109`,
+    options: [
+      { id: 'association', label: 'Resultatet stöder ett samband mellan studieform och resultatkategori, men visar inte orsak eller sambandets styrka.' },
+      { id: 'causation', label: 'Studieformen orsakar skillnader i resultatkategori.' },
+      { id: 'strength', label: 'Testvärdet 6,48 visar att sambandet är starkt.' },
+      { id: 'independent', label: 'Resultatet stöder att studieform och resultatkategori är oberoende.' },
+    ],
+    answerId: 'association',
+    explanation: 'p = 0,0109 är mindre än 0,05 och ger stöd för ett samband mellan de kategoriska variablerna. Chi-två-testet anger inte i sig sambandsstyrka eller orsak.',
+  },
+  {
+    id: 'r-output-correlation',
+    prompt: 'I en fiktiv studie registrerades övningstimmar och provpoäng. Hur ska korrelationsutskriften tolkas?',
+    output: `[1] 0.68`,
+    options: [
+      { id: 'positive-correlation', label: 'Det finns ett positivt, ganska tydligt linjärt samband i stickprovet; det visar inte att övning orsakar högre poäng.' },
+      { id: 'slope', label: 'Varje extra övningstimme ökar provpoängen med 0,68 poäng.' },
+      { id: 'r-squared', label: 'Övningstimmar förklarar 68 % av variationen i provpoäng.' },
+      { id: 'causal-correlation', label: 'Övning orsakar högre provpoäng eftersom korrelationen är positiv.' },
+    ],
+    answerId: 'positive-correlation',
+    explanation: '0,68 är en positiv korrelation och beskriver riktning och styrka i det linjära sambandet. Det är varken en lutning, en förklaringsgrad eller bevis för orsakssamband.',
+  },
+  {
+    id: 'r-output-regression-slope',
+    prompt: 'En fiktiv regressionsmodell beskriver månadshyra i kronor utifrån avstånd till en station i kilometer. Vad betyder koefficienten för avstand_km?',
+    output: rentRegressionOutput,
+    options: [
+      { id: 'slope-negative', label: 'En kilometer längre avstånd hänger enligt modellen ihop med 145 kronor lägre förväntad månadshyra.' },
+      { id: 'slope-positive', label: 'En kilometer längre avstånd hänger enligt modellen ihop med 145 kronor högre förväntad månadshyra.' },
+      { id: 'percent', label: 'En kilometer längre avstånd minskar månadshyran med 145 procent.' },
+      { id: 'intercept', label: 'Månadshyran är 145 kronor när avståndet till stationen är noll kilometer.' },
+    ],
+    answerId: 'slope-negative',
+    explanation: 'Koefficienten −145 är modellens lutning: för varje kilometer större avstånd minskar modellens förväntade månadshyra med 145 kronor. Det beskriver ett samband, inte nödvändigtvis en orsak.',
+  },
+  {
+    id: 'r-output-regression-r-squared',
+    prompt: 'Samma fiktiva regressionsutskrift visas. Vad betyder Multiple R-squared = 0,52?',
+    output: rentRegressionOutput,
+    options: [
+      { id: 'variation', label: 'Modellen förklarar 52 % av variationen i månadshyra i det analyserade materialet.' },
+      { id: 'accuracy', label: 'Modellen förutsäger rätt månadshyra för 52 % av lägenheterna.' },
+      { id: 'causal-r2', label: 'Avstånd till stationen orsakar 52 % av varje lägenhets månadshyra.' },
+      { id: 'unexplained', label: 'Modellen förklarar 48 % av variationen i månadshyra.' },
+    ],
+    answerId: 'variation',
+    explanation: 'R² = 0,52 anger hur stor andel av variationen i månadshyra som modellen förklarar i dessa data. Det är inte andelen individuella förutsägelser som blir rätt.',
   },
 ];
 

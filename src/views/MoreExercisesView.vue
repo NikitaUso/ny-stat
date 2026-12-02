@@ -39,6 +39,7 @@ import {
 import FindErrorExercise from './FindErrorExercise.vue';
 import ChooseMethodExercise from './ChooseMethodExercise.vue';
 import InterpretResultExercise from './InterpretResultExercise.vue';
+import ROutputExercise from './ROutputExercise.vue';
 import BuildFormulaExercise from './BuildFormulaExercise.vue';
 import StepCalculationExercise from './StepCalculationExercise.vue';
 import ClickChartExercise from './ClickChartExercise.vue';
@@ -50,6 +51,7 @@ const exerciseComponents = {
   'find-error': FindErrorExercise,
   'choose-method': ChooseMethodExercise,
   'interpret-result': InterpretResultExercise,
+  'interpret-r-output': ROutputExercise,
   'build-formula': BuildFormulaExercise,
   'step-calculation': StepCalculationExercise,
   'click-chart': ClickChartExercise,

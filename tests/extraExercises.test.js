@@ -9,6 +9,7 @@ import {
   interpretResultTasks,
   methodOptions,
   predictionTasks,
+  rOutputTasks,
   shuffleExerciseTaskOptions,
   sortGroupTasks,
   stepCalculationTasks,
@@ -40,6 +41,7 @@ const taskSets = [
   [...findErrorTasks, ...recommendedTasks.findErrorTasks],
   [...chooseMethodTasks, ...recommendedTasks.chooseMethodTasks],
   [...interpretResultTasks, ...recommendedTasks.interpretResultTasks],
+  rOutputTasks,
   [...formulaTasks, ...recommendedTasks.formulaTasks],
   [...stepCalculationTasks, ...recommendedTasks.stepCalculationTasks],
   [...chartTasks, ...recommendedTasks.chartTasks],
@@ -47,8 +49,8 @@ const taskSets = [
   [...predictionTasks, ...recommendedTasks.predictionTasks],
 ];
 
-test('all eight exercise types have at least six uniquely identified tasks', () => {
-  assert.equal(exerciseModes.length, 8);
+test('all nine exercise types have at least six uniquely identified tasks', () => {
+  assert.equal(exerciseModes.length, 9);
   for (const tasks of taskSets) {
     assert.ok(tasks.length >= 6);
     assert.equal(new Set(tasks.map(task => task.id)).size, tasks.length);
@@ -95,6 +97,8 @@ test('extra exercise answer choices are shuffled per round without changing thei
     clueOptions: [{ id: 'right', correct: true }, { id: 'wrong-a' }, { id: 'wrong-b' }],
     wordOptions: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
     wordAnswer: 'right',
+    options: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
+    answerId: 'right',
     predictionOptions: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
     predictionAnswer: 'right',
     symbols: [{ id: 'right' }, { id: 'wrong-a' }, { id: 'wrong-b' }],
@@ -104,7 +108,7 @@ test('extra exercise answer choices are shuffled per round without changing thei
   };
   const shuffled = shuffleExerciseTaskOptions(task, () => 0);
 
-  for (const key of ['replacements', 'methodOptions', 'clueOptions', 'wordOptions', 'predictionOptions', 'symbols', 'cards', 'categories']) {
+  for (const key of ['replacements', 'methodOptions', 'clueOptions', 'wordOptions', 'predictionOptions', 'options', 'symbols', 'cards', 'categories']) {
     const originalOptions = task[key] ?? (key === 'methodOptions' ? methodOptions : undefined);
     if (!originalOptions) continue;
     assert.notEqual(shuffled[key], originalOptions, key);
@@ -133,7 +137,13 @@ test('all visible answer choices are distinct and have one matching answer', () 
     assertDistinct(task.wordOptions, task.id);
     assert.equal(task.wordOptions.filter(option => option.id === task.wordAnswer).length, 1, task.id);
   }
-  for (const task of taskSets[4]) {
+  for (const task of rOutputTasks) {
+    assert.ok(task.output);
+    assert.ok(!('code' in task));
+    assert.equal(task.options.filter(option => option.id === task.answerId).length, 1, task.id);
+    assertDistinct(task.options, task.id);
+  }
+  for (const task of taskSets[5]) {
     for (const step of task.steps.filter(item => item.options)) {
       assertDistinct(step.options, task.id);
       assert.equal(step.options.filter(option => option.id === step.answerId).length, 1, task.id);
@@ -142,7 +152,7 @@ test('all visible answer choices are distinct and have one matching answer', () 
       }
     }
   }
-  for (const task of taskSets[7]) {
+  for (const task of taskSets[8]) {
     assertDistinct(task.predictionOptions, task.id);
     assert.equal(task.predictionOptions.filter(option => option.id === task.predictionAnswer).length, 1, task.id);
   }
@@ -264,7 +274,7 @@ test('numeric result answers accept decimal comma and reject wrong values', () =
 });
 
 test('formula tasks match their slot IDs and reject a misplaced symbol', () => {
-  for (const task of taskSets[3]) {
+  for (const task of taskSets[4]) {
     const correct = Object.fromEntries(task.slots.map(slot => [slot.id, slot.correct]));
     assert.ok(formulaIsCorrect(task, correct), task.id);
     const wrong = { ...correct, [task.slots[0].id]: '__wrong__' };
@@ -284,11 +294,11 @@ test('expected cell count is calculated from the displayed contingency table', (
 test('diagram hit targets are calculated from the displayed data', () => {
   assert.equal(correctChartTarget(chartTasks[4]), 'p3');
   assert.equal(correctChartTarget(chartTasks[5]), 'b');
-  for (const task of taskSets[5]) assert.ok(correctChartTarget(task));
+  for (const task of taskSets[6]) assert.ok(correctChartTarget(task));
 });
 
 test('group sorting accepts the correct placements and rejects an incorrect one', () => {
-  for (const task of taskSets[6]) {
+  for (const task of taskSets[7]) {
     const correct = Object.fromEntries(task.cards.map(card => [card.id, card.categoryId]));
     assert.ok(groupsAreCorrect(task, correct), task.id);
     const firstCard = task.cards[0];
@@ -378,7 +388,7 @@ test('prediction calculations update from slider values', () => {
   assert.equal(calculatePredictionMetrics(robust, 40)[1].value, 6);
   assert.ok(calculatePredictionMetrics(robust, 40)[0].value > calculatePredictionMetrics(robust, 8)[0].value);
 
-  for (const task of taskSets[7].filter(item => item.kind === 'sd-remove')) {
+  for (const task of taskSets[8].filter(item => item.kind === 'sd-remove')) {
     const metrics = calculatePredictionMetrics(task, task.slider.start);
     const predicted = task.predictionOptions.find(option => option.id === task.predictionAnswer);
     assert.ok(predicted?.correct, task.id);
